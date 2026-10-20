@@ -133,7 +133,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #0d1020;
+  background: #03050c;
   border: 1px solid #1a2236;
   border-radius: 8px;
   padding: 0 12px;
@@ -234,18 +234,21 @@
 
 /* ── Card ── */
 .card {
-  background: #111827;
-  border: 1px solid #1a2236;
+  background: #171b26;
   border-radius: 12px;
   padding: 18px 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: 1px 0px 2px #243050;
   transition: border-color 0.15s;
+  transition: all;
+  transition-duration: .2s;
 }
 
 .card:hover {
-  border-color: #243050;
+  box-shadow: 2px 2px 4px #8c92a041;
+  transform: translateY(-1px);
 }
 
 /* Card header */
@@ -267,7 +270,7 @@
   font-size: 22px;
   width: 36px;
   height: 36px;
-  background: #1a2236;
+  background: #262a35;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -282,8 +285,8 @@
 
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 
   overflow: hidden;
   text-overflow: ellipsis;
@@ -300,7 +303,7 @@
   background: #1a2236;
   border: 1px solid #243050;
   border-radius: 4px;
-  padding: 1px 7px;
+  padding: 1px 4px;
   margin-left: 6px;
   vertical-align: middle;
 }
@@ -337,9 +340,9 @@
 }
 
 .badgeReady {
-  color: #4ade80;
+  color: #72ffba;
   background: rgba(74, 222, 128, 0.08);
-  border: 1px solid rgba(74, 222, 128, 0.2);
+  /* border: 1px solid rgba(74, 222, 128, 0.2); */
 }
 
 .badgeRunning {
@@ -363,8 +366,8 @@
 /* ── Info row ── */
 .infoRow {
   display: flex;
-  gap: 24px;
-  background: #0d1320;
+  gap: 20px;
+  background: #080c15;
   border: 1px solid #1a2236;
   border-radius: 8px;
   padding: 10px 14px;
@@ -501,7 +504,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Stop button */
@@ -511,10 +516,10 @@
   gap: 6px;
   height: 36px;
   padding: 0 14px;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.253);
+  border: none;
   border-radius: 7px;
-  color: #f87171;
+  color: #f43333;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;

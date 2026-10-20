@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   FiX,
   FiRefreshCw,
@@ -15,34 +15,6 @@ import { BsCheckSquareFill, BsSquare } from "react-icons/bs";
 import { MdOutlineDevices } from "react-icons/md";
 import styles from "../../styles/ParameterInput.module.css";
 
-/* ── Mock devices (replace with real ADB IPC call) ── */
-const MOCK_DEVICES = [
-  {
-    id: "emulator-5554",
-    name: "emulator-5554",
-    os: "Android 13",
-    model: "Pixel 6 Pro AVD",
-    type: "emulator",
-    status: "connected",
-  },
-  {
-    id: "emulator-5556",
-    name: "emulator-5556",
-    os: "Android 12",
-    model: "Galaxy S21 AVD",
-    type: "emulator",
-    status: "connected",
-  },
-  {
-    id: "R58M123ABC",
-    name: "R58M123ABC",
-    os: "Realme Q5 Pro",
-    model: "Direct USB",
-    type: "physical",
-    status: "connected",
-  },
-];
-
 const EMPTY_PARAM_SET = { username: "", quantity: "", productUrl: "" };
 
 /* ── Sub-components ── */
@@ -56,16 +28,8 @@ const DeviceRow = ({ device, checked, onToggle }) => (
     tabIndex={0}
     onKeyDown={(e) => e.key === " " && onToggle(device.id)}
   >
-    <span className={styles.deviceCheckbox}>
-      {checked ? (
-        <BsCheckSquareFill size={16} color="#00e5cc" />
-      ) : (
-        <BsSquare size={16} color="#4b5268" />
-      )}
-    </span>
-
     <span className={styles.deviceIcon}>
-      {device.type === "emulator" ? (
+      {device.id.includes("emulator") ? (
         <FiMonitor size={16} />
       ) : (
         <FiSmartphone size={16} />
@@ -73,15 +37,25 @@ const DeviceRow = ({ device, checked, onToggle }) => (
     </span>
 
     <span className={styles.deviceInfo}>
-      <span className={styles.deviceId}>{device.name}</span>
+      <span className={styles.deviceId}>{device.id || ""}</span>
       <span className={styles.deviceMeta}>
         <span className={styles.deviceDot} />
-        <span className={styles.deviceStatus}>Connected</span>
+        <span className={styles.deviceStatus}>
+          {device?.usable ? "Connected" : ""}
+        </span>
         <span className={styles.deviceSep}>•</span>
-        <span>{device.os}</span>
+        <span>{device.device}</span>
         <span className={styles.deviceSep}>•</span>
         <span>{device.model}</span>
       </span>
+    </span>
+
+    <span className={styles.deviceCheckbox}>
+      {checked ? (
+        <BsCheckSquareFill size={16} color="#00e5cc" />
+      ) : (
+        <BsSquare size={16} color="#4b5268" />
+      )}
     </span>
   </div>
 );
@@ -149,28 +123,30 @@ const ParamSet = ({ index, params, onChange, onRemove, canRemove }) => (
 /* ── Main Component ── */
 
 const ParameterInput = ({ tool, onClose, onRun }) => {
-  const [devices, setDevices] = useState(MOCK_DEVICES);
+  const [devices, setDevices] = useState([]);
   const [scanning, setScanning] = useState(false);
-  const [selectedDevices, setSelectedDevices] = useState(
-    new Set([MOCK_DEVICES[0].id, MOCK_DEVICES[1].id])
-  );
+  const [selectedDevices, setSelectedDevices] = useState(new Set());
   const [paramSets, setParamSets] = useState([{ ...EMPTY_PARAM_SET }]);
 
-  const handleScanDevices = useCallback(async () => {
-    setScanning(true);
+  const loadDevices = async () => {
     try {
-      // Replace with: const result = await window.electronAPI.adb.listDevices();
-      await new Promise((r) => setTimeout(r, 1200));
-      setDevices(MOCK_DEVICES);
-    } finally {
-      setScanning(false);
+      const foundDevices = await window.adb.getDevices();
+      setDevices(foundDevices);
+    } catch (error) {
+      console.error(error);
     }
-  }, []);
+  };
 
   const toggleDevice = useCallback((deviceId) => {
     setSelectedDevices((prev) => {
       const next = new Set(prev);
-      next.has(deviceId) ? next.delete(deviceId) : next.add(deviceId);
+
+      if (next.has(deviceId)) {
+        next.delete(deviceId);
+      } else {
+        next.add(deviceId);
+      }
+
       return next;
     });
   }, []);
@@ -194,14 +170,22 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
 
   const handleRun = () => {
     if (!isReady) return;
+
     onRun?.({
       devices: devices.filter((d) => selectedDevices.has(d.id)),
       paramSets,
     });
   };
 
+  useEffect(() => {
+    loadDevices();
+  }, []);
+
   return (
-    <div className={styles.overlay} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className={styles.overlay}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
       <div className={styles.modal} role="dialog" aria-modal="true">
         {/* ── Header ── */}
         <div className={styles.header}>
@@ -212,7 +196,9 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
             <div>
               <h2 className={styles.title}>
                 Run Tool: {tool?.name || "Shopee Automation"}{" "}
-                <span className={styles.version}>v{tool?.version || "1.2.0"}</span>
+                <span className={styles.version}>
+                  v{tool?.version || "1.2.0"}
+                </span>
               </h2>
               <div className={styles.badges}>
                 <span className={styles.badgeValid}>
@@ -221,14 +207,21 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
                   Valid License
                 </span>
                 <span className={styles.badgeAdb}>
-                  <span className={styles.dot} style={{ background: "#00e5cc" }} />
+                  <span
+                    className={styles.dot}
+                    style={{ background: "#00e5cc" }}
+                  />
                   ADB Bridge Active
                 </span>
               </div>
             </div>
           </div>
 
-          <button className={styles.closeBtn} onClick={onClose} aria-label="Close">
+          <button
+            className={styles.closeBtn}
+            onClick={onClose}
+            aria-label="Close"
+          >
             <FiX size={18} />
           </button>
         </div>
@@ -241,10 +234,10 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
               DEVICES
             </span>
             <span className={styles.devicesCount}>
-              {devices.length} devices connected
+              {devices?.length || 0} devices connected
               <button
                 className={`${styles.refreshBtn} ${scanning ? styles.spinning : ""}`}
-                onClick={handleScanDevices}
+                onClick={loadDevices}
                 disabled={scanning}
                 aria-label="Refresh devices"
               >
@@ -284,7 +277,7 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
               params={params}
               onChange={handleParamChange}
               onRemove={removeParamSet}
-              canRemove={paramSets.length > 1}
+              canRemove={paramSets?.length > 1}
             />
           ))}
 
@@ -298,7 +291,7 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
 
           <button className={styles.addSetBtn} onClick={addParamSet}>
             <FiPlus size={13} />
-            + Add another set of parameter
+            Add another set of parameter
           </button>
         </div>
 
@@ -309,7 +302,9 @@ const ParameterInput = ({ tool, onClose, onRun }) => {
               Selected: {selectedCount} device{selectedCount !== 1 ? "s" : ""}
             </span>
             <span className={styles.footerSep}>•</span>
-            <span className={`${styles.readyText} ${isReady ? styles.readyOn : styles.readyOff}`}>
+            <span
+              className={`${styles.readyText} ${isReady ? styles.readyOn : styles.readyOff}`}
+            >
               <span className={styles.readyDot} />
               {isReady ? "Ready to dispatch" : "Select at least 1 device"}
             </span>

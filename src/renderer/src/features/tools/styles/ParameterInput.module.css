@@ -258,6 +258,7 @@
 
 .deviceInfo {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -456,10 +457,10 @@
   border-radius: 7px;
   padding: 8px 14px;
   cursor: pointer;
-  width: 100%;
   justify-content: flex-end;
   font-family: ui-monospace, monospace;
   transition: border-color 0.15s, background 0.15s;
+  float: right;
 }
 
 .addSetBtn:hover {

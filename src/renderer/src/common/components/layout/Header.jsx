@@ -12,7 +12,7 @@ const Header = ({ user }) => {
     <header className={styles.header}>
       <div className={styles.inner}>
         {/* Left: logo + nav */}
-        <div className={styles.left} onDoubleClick={maximize} >
+        <div className={styles.left} onDoubleClick={maximize}>
           <Link to="/" className={styles.logo} aria-label="A2MaTeX home">
             <img
               src={logo}
@@ -28,23 +28,26 @@ const Header = ({ user }) => {
         {/* Right: search + credits + avatar */}
         <div className={styles.right}>
           <div className={styles.userBox}>
-            {/* {!user ? (
-            <Button href="/login" size="sm">
-              Sign In
-            </Button>
-          ) : ( */}
-            <Link to="/profile" className={styles.avatar} aria-label="Profile">
-              <img className={styles.avatarImg} src="https://pics.craiyon.com/2023-10-26/7ce97018ba5743f3ab110dda611f7e5b.webp" />
-            </Link>
-            {/* )} */}
+            {!!user && (
+              <>
+                <Link
+                  to="/profile"
+                  className={styles.avatar}
+                  aria-label="Profile"
+                >
+                  <img
+                    className={styles.avatarImg}
+                    src="https://pics.craiyon.com/2023-10-26/7ce97018ba5743f3ab110dda611f7e5b.webp"
+                  />
+                </Link>
 
-            {/* {!!user && ( */}
-            <div className={styles.userBox}>
-              <span className={styles.usernameText}>
-                {user?.fullName || "Lily House"}
-              </span>
-            </div>
-            {/* )} */}
+                <div className={styles.userBox}>
+                  <span className={styles.usernameText}>
+                    {user?.fullName || "Lily House"}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className={styles.controlBar} aria-label="Main navigation">

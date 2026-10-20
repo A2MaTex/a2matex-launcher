@@ -32,9 +32,19 @@ const AppLayout = ({ children }) => {
       <div
         className={styles.body}
         data-collapsed={collapsed ? "true" : "false"}
-        style={{ "--sidebar-w": collapsed ? "60px" : "280px" }}
+        style={
+          !!user
+            ? { "--sidebar-w": collapsed ? "60px" : "280px" }
+            : { "--sidebar-w": "0" }
+        }
       >
-        <Sidebar user={user} collapsed={collapsed} onCollapse={setCollapsed} />
+        {!!user && (
+          <Sidebar
+            user={user}
+            collapsed={collapsed}
+            onCollapse={setCollapsed}
+          />
+        )}
         <main className={styles.main}>{children}</main>
       </div>
     </div>
