@@ -1,0 +1,224 @@
+/* ── Shell ── */
+.sidebar {
+  width: 280px;
+  position: fixed;
+  bottom: 0;
+  top: 20px;
+  background: #080c17;
+  border-right: 1px solid #131929;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebarCollapsed {
+  width: 60px;
+}
+
+/* ── Brand ── */
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 16px 16px;
+  border-bottom: 1px solid #131929;
+  gap: 8px;
+  min-height: 64px;
+}
+
+.sidebarCollapsed .brand {
+  justify-content: center;
+  padding: 18px 0 16px;
+}
+
+.brandMeta {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.brandSub {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #4b5268;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.brandName {
+  font-size: 17px;
+  font-weight: 800;
+  color: #e2e8f0;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.brandIcon {
+  color: #00e5cc;
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+
+/* ── Nav ── */
+.nav {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 8px;
+  gap: 2px;
+  flex: 1;
+}
+
+.sidebarCollapsed .nav {
+  padding: 10px 6px;
+  align-items: center;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+}
+
+.sidebarCollapsed .navItem {
+  justify-content: center;
+  padding: 9px;
+  width: 40px;
+}
+
+.navItem:hover {
+  background: #111827;
+  color: #94a3b8;
+}
+
+.navItemActive {
+  background: #111827;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.navIcon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Badges ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 5px;
+  padding: 2px 6px;
+  flex-shrink: 0;
+  font-family: ui-monospace, monospace;
+}
+
+.badgeLive {
+  background: rgba(0, 229, 204, 0.12);
+  color: #00e5cc;
+  border: 1px solid rgba(0, 229, 204, 0.22);
+}
+
+.badgeDanger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  min-width: 20px;
+  border-radius: 50%;
+  padding: 2px 5px;
+}
+
+/* ── Footer ── */
+.footer {
+  padding: 12px 8px;
+  border-top: 1px solid #131929;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebarCollapsed .footer {
+  padding: 12px 6px;
+  align-items: center;
+}
+
+.signOutBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: #4b5268;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.sidebarCollapsed .signOutBtn {
+  justify-content: center;
+  padding: 9px;
+  width: 40px;
+}
+
+.signOutBtn:hover {
+  background: #111827;
+  color: #f87171;
+}
+
+/* ── Collapse toggle ── */
+.collapseBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: #4b5268;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.sidebarCollapsed .collapseBtn {
+  justify-content: center;
+  padding: 9px;
+  width: 40px;
+}
+
+.collapseBtn:hover {
+  background: #111827;
+  color: #e2e8f0;
+}

@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/renderer/src/*"],
+      "@lib/*": ["src/renderer/src/lib/*"],
+      "@api/*": ["src/renderer/src/common/api/*"],
+      "@components/*": ["src/renderer/src/common/components/*"],
+      "@features/*": ["src/renderer/src/features/*"]
+      
+    }
+  },
+  "exclude": ["node_modules", "dist"]
+}

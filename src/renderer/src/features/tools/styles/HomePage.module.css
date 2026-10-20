@@ -1,0 +1,577 @@
+/* ── Page shell ── */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 32px 40px;
+  min-height: 0;
+  gap: 0;
+}
+
+/* ── Page header ── */
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pageHeaderLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pageTitle {
+  font-size: 26px;
+  font-weight: 800;
+  color: #f1f5f9;
+  margin: 0;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.pageTitleSub {
+  font-size: 16px;
+  font-weight: 500;
+  color: #4b5268;
+}
+
+.pageDesc {
+  font-size: 13px;
+  color: #4b5268;
+  margin: 0;
+  max-width: 540px;
+  line-height: 1.5;
+}
+
+.licenseCounter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #00e5cc;
+  background: rgba(0, 229, 204, 0.08);
+  border: 1px solid rgba(0, 229, 204, 0.22);
+  border-radius: 7px;
+  padding: 6px 14px;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+.licenseCountVal {
+  font-weight: 700;
+}
+
+/* ── Toolbar ── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+/* ── Tabs ── */
+.tabs {
+  display: flex;
+  gap: 2px;
+  background: #0d1020;
+  border: 1px solid #1a2236;
+  border-radius: 9px;
+  padding: 3px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: #94a3b8;
+}
+
+.tabActive {
+  background: #1a2236;
+  color: #e2e8f0;
+}
+
+.tabCount {
+  font-size: 11px;
+  font-weight: 700;
+  background: #0d1320;
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: #64748b;
+  min-width: 20px;
+  text-align: center;
+}
+
+.tabActive .tabCount {
+  background: #243050;
+  color: #94a3b8;
+}
+
+/* ── Search ── */
+.searchWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0d1020;
+  border: 1px solid #1a2236;
+  border-radius: 8px;
+  padding: 0 12px;
+  height: 38px;
+  min-width: 240px;
+  transition: border-color 0.2s;
+}
+
+.searchWrap:focus-within {
+  border-color: #00e5cc;
+}
+
+.searchIcon {
+  color: #4b5268;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-family: inherit;
+  flex: 1;
+  caret-color: #00e5cc;
+}
+
+.searchInput::placeholder {
+  color: #3d4460;
+}
+
+.searchHint {
+  font-size: 11px;
+  color: #2e3448;
+  font-family: ui-monospace, monospace;
+  background: #161a2e;
+  border: 1px solid #252840;
+  border-radius: 4px;
+  padding: 1px 5px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.searchClear {
+  font-size: 11px;
+  color: #4b5268;
+  font-family: ui-monospace, monospace;
+  background: transparent;
+  border: 1px solid #252840;
+  border-radius: 4px;
+  padding: 1px 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+
+.searchClear:hover {
+  color: #e2e8f0;
+}
+
+/* ── Grid ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+/* Sidebar expanded (280px): go 1 col below 1080px viewport */
+@media (max-width: 1180px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sidebar collapsed (60px): content is 220px wider,
+   so stay 2 cols until viewport < 860px (800 + 60) */
+[data-collapsed="true"] .grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+@media (max-width: 859px) {
+  [data-collapsed="true"] .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #4b5268;
+  padding: 80px 0;
+  font-size: 14px;
+}
+
+/* ── Card ── */
+.card {
+  background: #111827;
+  border: 1px solid #1a2236;
+  border-radius: 12px;
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s;
+}
+
+.card:hover {
+  border-color: #243050;
+}
+
+/* Card header */
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cardIcon {
+  font-size: 22px;
+  width: 36px;
+  height: 36px;
+  background: #1a2236;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cardName {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e2e8f0;
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.versionTag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+  color: #94a3b8;
+  background: #1a2236;
+  border: 1px solid #243050;
+  border-radius: 4px;
+  padding: 1px 7px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.publisher {
+  font-size: 12px;
+  color: #4b5268;
+  margin: 0;
+}
+
+.publisherDot {
+  color: #2e3a4e;
+}
+
+/* ── Status badges ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+  flex-shrink: 0;
+}
+
+.badgeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badgeReady {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.2);
+}
+
+.badgeRunning {
+  color: #818cf8;
+  background: rgba(129, 140, 248, 0.1);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+}
+
+.badgePending {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.badgeUpdate {
+  color: #f97316;
+  background: rgba(249, 115, 22, 0.08);
+  border: 1px solid rgba(249, 115, 22, 0.2);
+}
+
+/* ── Info row ── */
+.infoRow {
+  display: flex;
+  gap: 24px;
+  background: #0d1320;
+  border: 1px solid #1a2236;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.infoItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.infoLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: #4b5268;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.infoValue {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+/* ── Card actions ── */
+.cardActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.actionsLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.actionsRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Downloaded label */
+.downloadedLabel {
+  font-size: 12px;
+  color: #4ade80;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.checkUpdateBtn {
+  background: transparent;
+  border: none;
+  color: #4b5268;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  transition: color 0.15s;
+}
+
+.checkUpdateBtn:hover {
+  color: #00e5cc;
+}
+
+/* Check for update standalone button */
+.checkUpdateBtnStandalone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px solid #243050;
+  border-radius: 7px;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.checkUpdateBtnStandalone:hover {
+  border-color: #00e5cc;
+  color: #00e5cc;
+}
+
+/* Download button */
+.downloadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 18px;
+  background: linear-gradient(90deg, #00d9f5 0%, #00e5cc 50%, #00f59b 100%);
+  border: none;
+  border-radius: 8px;
+  color: #07111a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(0, 229, 204, 0.3);
+  transition: box-shadow 0.2s, opacity 0.15s;
+}
+
+.downloadBtn:hover:not(:disabled) {
+  box-shadow: 0 0 28px rgba(0, 229, 204, 0.55);
+}
+
+.downloadBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Spinner */
+.spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(7, 17, 26, 0.3);
+  border-top-color: #07111a;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Stop button */
+.stopBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 7px;
+  color: #f87171;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.stopBtn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+/* Open interface button */
+.openBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px solid rgba(0, 229, 204, 0.35);
+  border-radius: 7px;
+  color: #00e5cc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.openBtn:hover {
+  background: rgba(0, 229, 204, 0.08);
+  border-color: rgba(0, 229, 204, 0.6);
+}
+
+/* Run button */
+.runBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 18px;
+  background: linear-gradient(90deg, #00d9f5 0%, #00e5cc 50%, #00f59b 100%);
+  border: none;
+  border-radius: 8px;
+  color: #07111a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(0, 229, 204, 0.25);
+  transition: box-shadow 0.2s;
+}
+
+.runBtn:hover:not(.runBtnDisabled) {
+  box-shadow: 0 0 24px rgba(0, 229, 204, 0.5);
+}
+
+.runBtnDisabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+}

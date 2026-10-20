@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "electron": {
+      "source": "full-stack-skills/electron-skills",
+      "sourceType": "github",
+      "skillPath": "skills/electron/SKILL.md",
+      "computedHash": "f65bb582c00bba537c6c023415cefc586e18155e87e0f80b6c060076add382d8"
+    }
+  }
+}
