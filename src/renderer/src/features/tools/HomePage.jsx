@@ -1,5 +1,4 @@
 import { useState, useMemo } from "react";
-import AppLayout from "@components/layout/AppLayout";
 import ParameterInput from "./components/home/ParameterInput";
 import styles from "./styles/HomePage.module.css";
 import {
@@ -181,7 +180,7 @@ const HomePage = () => {
   };
 
   return (
-    <AppLayout>
+    <>
       <div className={styles.page}>
         {/* ── Page header ── */}
         <div className={styles.pageHeader}>
@@ -271,7 +270,7 @@ const HomePage = () => {
           onRun={handleConfirmRun}
         />
       )}
-    </AppLayout>
+    </>
   );
 };
 

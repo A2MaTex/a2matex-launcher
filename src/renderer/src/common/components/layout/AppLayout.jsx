@@ -1,34 +1,29 @@
 import { useEffect, useState } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@features/auth/store/authStore";
 import { userApi } from "@api/user/userApi";
 import Header from "@/common/components/layout/Header";
 import Sidebar from "@/common/components/layout/Sidebar";
 import styles from "./AppLayout.module.css";
-import { useNavigate } from "react-router-dom";
 
-const AppLayout = ({ children }) => {
-  const [user, setUser] = useState(useAuthStore.getState().user);
+const AppLayout = () => {
+  const user = useAuthStore((s) => s.user);
+  const avatar = useAuthStore((s) => s.avatarBlob);
   const [collapsed, setCollapsed] = useState(false);
+  const [loaded, setLoaded] = useState(!!user);
 
   const navigate = useNavigate();
 
-  const loadUserProfile = async () => {
-    if (!user) {
-      try {
-        setUser(await userApi.getMyProfile());
-      } catch (error) {
-        navigate("/login");
-      }
-    }
-  };
-
   useEffect(() => {
-    loadUserProfile();
+    if (loaded) return;
+    userApi.getMyProfile()
+      .then(() => setLoaded(true))
+      .catch(() => navigate("/login"));
   }, []);
 
   return (
     <div className={styles.layout}>
-      <Header user={user} />
+      <Header user={user} avatar={avatar} />
       <div
         className={styles.body}
         data-collapsed={collapsed ? "true" : "false"}
@@ -45,7 +40,9 @@ const AppLayout = ({ children }) => {
             onCollapse={setCollapsed}
           />
         )}
-        <main className={styles.main}>{children}</main>
+        <main className={styles.main}>
+          <Outlet />
+        </main>
       </div>
     </div>
   );

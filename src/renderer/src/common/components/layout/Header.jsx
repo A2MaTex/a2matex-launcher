@@ -2,8 +2,9 @@ import { Link } from "react-router-dom";
 import styles from "./Header.module.css";
 import logo from "@/assets/logo.svg";
 import { BiMinus, BiSquare, BiX } from "react-icons/bi";
+import { Avatar } from "@/common/components/common/Avatar";
 
-const Header = ({ user }) => {
+const Header = ({ user, avatar }) => {
   const minimize = () => window.electronWindow.minimize();
   const maximize = () => window.electronWindow.toggleMaximize();
   const close = () => window.electronWindow.close();
@@ -35,10 +36,7 @@ const Header = ({ user }) => {
                   className={styles.avatar}
                   aria-label="Profile"
                 >
-                  <img
-                    className={styles.avatarImg}
-                    src="https://pics.craiyon.com/2023-10-26/7ce97018ba5743f3ab110dda611f7e5b.webp"
-                  />
+                  <Avatar blob={avatar} />
                 </Link>
 
                 <div className={styles.userBox}>

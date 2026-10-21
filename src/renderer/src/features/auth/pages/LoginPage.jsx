@@ -10,8 +10,7 @@ import { FaGithub } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
 import { getErrorMessage } from "@lib/errorMessageHandler";
 import { authApi } from "../api/authApi";
-import { userApi } from "@/common/api/user/userApi";
-import AppLayout from "@/common/components/layout/AppLayout";
+
 
 const MonitorIcon = (props) => <FiMonitor size={28} {...props} />;
 const UserIcon = (props) => <FiUser size={16} {...props} />;
@@ -83,8 +82,7 @@ const LoginPage = () => {
   };
 
   return (
-    <AppLayout>
-      <div className={styles.page}>
+    <div className={styles.page}>
         <div className={styles.card}>
           {/* Avatar icon */}
           <div className={styles.avatarWrap}>
@@ -190,7 +188,7 @@ const LoginPage = () => {
             Chưa có tài khoản A2MaTeX?{" "}
             <span
               onClick={(e) =>
-                handleClickLink(e, "https://a2matex.com/register")
+                handleClickLink(e, "http://localhost:5174/register")
               }
               className={styles.switchLink}
             >
@@ -199,7 +197,6 @@ const LoginPage = () => {
           </p>
         </div>
       </div>
-    </AppLayout>
   );
 };
 
