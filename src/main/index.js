@@ -2,7 +2,6 @@ import { app, BrowserWindow, Menu } from "electron";
 import path from "node:path";
 import started from "electron-squirrel-startup";
 
-
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
   app.quit();
@@ -32,8 +31,10 @@ const createWindow = () => {
     );
   }
 
-  // Open the DevTools.
-  mainWindow.webContents.openDevTools();
+  // Open DevTools only during development.
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    mainWindow.webContents.openDevTools();
+  }
 };
 
 // Menu.setApplicationMenu(null);
@@ -53,4 +54,4 @@ app.on("window-all-closed", () => {
   }
 });
 
-import "./ipc/index"
+import "./ipc/index";

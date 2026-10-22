@@ -15,9 +15,7 @@ const axiosInstance = axios.create({
 // Automatically attach Bearer Token to every request
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = auth.getToken();
-    console.log(token);
-    
+    const token = auth.getToken();    
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
