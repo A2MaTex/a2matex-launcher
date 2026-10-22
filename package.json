@@ -1,8 +1,8 @@
 {
   "name": "a2matex-launcher",
   "productName": "a2matex-launcher",
-  "version": "1.0.1",
-  "description": "A2MaTeX Automation Launcher",
+  "version": "1.0.0",
+  "description": "My Electron application description",
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {
