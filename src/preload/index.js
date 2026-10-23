@@ -10,6 +10,5 @@ contextBridge.exposeInMainWorld("electronAPI", {
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
 });
 
-contextBridge.exposeInMainWorld('adb', {
-  getDevices: () => ipcRenderer.invoke('adb:get-devices'),
-});
+import "./preload-adb"
+import "./preload-runtime"

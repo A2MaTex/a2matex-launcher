@@ -5,14 +5,18 @@ import HomePage from "@/features/tools/HomePage";
 import ExpireTools from "@/features/tools/ExpireTools";
 import UpdateRuntime from "@/features/runtime/UpdateRuntime";
 import AppLayout from "@/common/components/layout/AppLayout";
+import RuntimeDemo from "@/features/renderer-example";
 
 export const router = createHashRouter([
   {
     path: "/login",
     element: <LoginPage />,
   },
+  // {
+  //   path: "/",
+  //   element: <RuntimeDemo />,
+  // },
   {
-    // AppLayout mount một lần duy nhất, không bị destroy khi navigate
     element: <AppLayout />,
     children: [
       { path: "/", element: <HomePage /> },
