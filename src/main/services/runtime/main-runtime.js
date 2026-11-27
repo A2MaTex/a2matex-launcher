@@ -1,8 +1,7 @@
-// Copy/adapt this into your Electron main process entry (e.g. src/main/index.js).
-const { app, ipcMain } = require("electron");
-const { spawn } = require("node:child_process");
-const path = require("node:path");
-const { randomUUID } = require("node:crypto");
+import { app } from "electron";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 function getRuntimePath() {
   if (app.isPackaged) {

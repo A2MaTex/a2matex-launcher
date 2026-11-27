@@ -61,6 +61,20 @@ This installs the dependencies defined in `package.json`.
 npm start
 ```
 
+## Product library downloads
+
+Set `VITE_API_BASE_URL` to the backend API base, including `/api/v1`. Set
+`VITE_PACKAGE_STORAGE_ORIGINS` before building to the comma-separated HTTPS
+origins used by the backend's signed package URLs and any storage redirects.
+For a running installation, `A2MATEX_PACKAGE_STORAGE_ORIGINS` can supply the
+same list. For example, use `https://packages.example.com` without a bucket or
+object path. Use an authorized Customer account with access to the product
+library and package-download endpoints.
+
+Packages are installed under the Windows Documents folder at
+`a2matex/products/<productId>/package.a2m`. Use `npm test` to run package
+installation and recovery tests.
+
 ## Project Structure
 
 The project follows an Electron architecture with separate main-process and renderer-process code.

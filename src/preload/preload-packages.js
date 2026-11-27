@@ -1,0 +1,14 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("a2matexPackages", {
+  listInstalled: () => ipcRenderer.invoke("package:list-installed"),
+  inputSchema: (record) => ipcRenderer.invoke("package:input-schema", record),
+  download: (request) => ipcRenderer.invoke("package:download", request),
+  cancel: (request) => ipcRenderer.invoke("package:cancel", request),
+  acknowledge: (record) => ipcRenderer.invoke("package:acknowledge", record),
+  onProgress(callback) {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on("package:progress", listener);
+    return () => ipcRenderer.removeListener("package:progress", listener);
+  },
+});

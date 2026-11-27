@@ -1,331 +1,167 @@
-import { useState, useCallback, useEffect } from "react";
-import {
-  FiX,
-  FiRefreshCw,
-  FiMonitor,
-  FiSmartphone,
-  FiPlus,
-  FiTrash2,
-  FiUser,
-  FiLink,
-  FiZap,
-  FiShoppingCart,
-} from "react-icons/fi";
-import { BsCheckSquareFill, BsSquare } from "react-icons/bs";
-import { MdOutlineDevices } from "react-icons/md";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { FiMonitor, FiRefreshCw, FiSmartphone, FiX } from "react-icons/fi";
+import { readInputFields, validateDeviceInputs } from "../../input-schema.mjs";
 import styles from "../../styles/ParameterInput.module.css";
 
-const EMPTY_PARAM_SET = { username: "", quantity: "", productUrl: "" };
-
-/* ── Sub-components ── */
-
-const DeviceRow = ({ device, checked, onToggle }) => (
-  <div
-    className={`${styles.deviceRow} ${checked ? styles.deviceRowChecked : ""}`}
-    onClick={() => onToggle(device.id)}
-    role="checkbox"
-    aria-checked={checked}
-    tabIndex={0}
-    onKeyDown={(e) => e.key === " " && onToggle(device.id)}
-  >
-    <span className={styles.deviceIcon}>
-      {device.id.includes("emulator") ? (
-        <FiMonitor size={16} />
-      ) : (
-        <FiSmartphone size={16} />
-      )}
-    </span>
-
-    <span className={styles.deviceInfo}>
-      <span className={styles.deviceId}>{device.id || ""}</span>
-      <span className={styles.deviceMeta}>
-        <span className={styles.deviceDot} />
-        <span className={styles.deviceStatus}>
-          {device?.usable ? "Connected" : ""}
-        </span>
-        <span className={styles.deviceSep}>•</span>
-        <span>{device.device}</span>
-        <span className={styles.deviceSep}>•</span>
-        <span>{device.model}</span>
-      </span>
-    </span>
-
-    <span className={styles.deviceCheckbox}>
-      {checked ? (
-        <BsCheckSquareFill size={16} color="#00e5cc" />
-      ) : (
-        <BsSquare size={16} color="#4b5268" />
-      )}
-    </span>
-  </div>
-);
-
-const ParamSet = ({ index, params, onChange, onRemove, canRemove }) => (
-  <div className={styles.paramSet}>
-    <div className={styles.paramSetHeader}>
-      <span className={styles.paramSetLabel}>&gt;&gt;&gt; Set {index + 1}</span>
-      {canRemove && (
-        <button
-          className={styles.removeSetBtn}
-          onClick={() => onRemove(index)}
-          aria-label="Remove parameter set"
-        >
-          <FiTrash2 size={13} />
-        </button>
-      )}
-    </div>
-
-    <div className={styles.paramRow}>
-      <div className={styles.paramField}>
-        <label className={styles.paramLabel}>Username</label>
-        <div className={styles.paramInputWrap}>
-          <FiUser size={13} className={styles.paramInputIcon} />
-          <input
-            className={styles.paramInput}
-            placeholder="shopee_buyer_account_01"
-            value={params.username}
-            onChange={(e) => onChange(index, "username", e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className={`${styles.paramField} ${styles.paramFieldSmall}`}>
-        <label className={styles.paramLabel}>Quantity</label>
-        <div className={styles.paramInputWrap}>
-          <FiShoppingCart size={13} className={styles.paramInputIcon} />
-          <input
-            className={styles.paramInput}
-            placeholder="5"
-            type="number"
-            min={1}
-            value={params.quantity}
-            onChange={(e) => onChange(index, "quantity", e.target.value)}
-          />
-        </div>
-      </div>
-    </div>
-
-    <div className={styles.paramField}>
-      <label className={styles.paramLabel}>Product URL</label>
-      <div className={styles.paramInputWrap}>
-        <FiLink size={13} className={styles.paramInputIcon} />
-        <input
-          className={styles.paramInput}
-          placeholder="https://shopee.vn/product/18294/flash-sale-deal"
-          value={params.productUrl}
-          onChange={(e) => onChange(index, "productUrl", e.target.value)}
-        />
-      </div>
-    </div>
-  </div>
-);
-
-/* ── Main Component ── */
-
-const ParameterInput = ({ tool, onClose, onRun }) => {
-  const [devices, setDevices] = useState([]);
-  const [scanning, setScanning] = useState(false);
-  const [selectedDevices, setSelectedDevices] = useState(new Set());
-  const [paramSets, setParamSets] = useState([{ ...EMPTY_PARAM_SET }]);
-
-  const loadDevices = async () => {
-    try {
-      const foundDevices = await window.adb.getDevices();
-      setDevices(foundDevices);
-    } catch (error) {
-      console.error(error);
-    }
+function ParameterField({ field, value, error, onChange }) {
+  const { name, type, required, min } = field;
+  const numeric = type === "number" || type === "integer";
+  const inputProps = {
+    className: styles.paramInput,
+    "aria-required": required,
+    "aria-invalid": Boolean(error),
   };
-
-  const toggleDevice = useCallback((deviceId) => {
-    setSelectedDevices((prev) => {
-      const next = new Set(prev);
-
-      if (next.has(deviceId)) {
-        next.delete(deviceId);
-      } else {
-        next.add(deviceId);
-      }
-
-      return next;
-    });
-  }, []);
-
-  const handleParamChange = useCallback((index, field, value) => {
-    setParamSets((prev) => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
-      return updated;
-    });
-  }, []);
-
-  const addParamSet = () =>
-    setParamSets((prev) => [...prev, { ...EMPTY_PARAM_SET }]);
-
-  const removeParamSet = (index) =>
-    setParamSets((prev) => prev.filter((_, i) => i !== index));
-
-  const selectedCount = selectedDevices.size;
-  const isReady = selectedCount > 0;
-
-  const handleRun = () => {
-    if (!isReady) return;
-
-    onRun?.({
-      devices: devices.filter((d) => selectedDevices.has(d.id)),
-      paramSets,
-    });
-  };
-
-  useEffect(() => {
-    loadDevices();
-  }, []);
 
   return (
-    <div
-      className={styles.overlay}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className={styles.modal} role="dialog" aria-modal="true">
-        {/* ── Header ── */}
-        <div className={styles.header}>
-          <div className={styles.headerLeft}>
-            <div className={styles.toolIcon}>
-              <FiShoppingCart size={20} />
-            </div>
-            <div>
-              <h2 className={styles.title}>
-                Run Tool: {tool?.name || "Shopee Automation"}{" "}
-                <span className={styles.version}>
-                  v{tool?.version || "1.2.0"}
-                </span>
-              </h2>
-              <div className={styles.badges}>
-                <span className={styles.badgeValid}>
-                  <span className={styles.dot} />
-                  <span className={styles.dot} />
-                  Valid License
-                </span>
-                <span className={styles.badgeAdb}>
-                  <span
-                    className={styles.dot}
-                    style={{ background: "#00e5cc" }}
-                  />
-                  ADB Bridge Active
-                </span>
-              </div>
-            </div>
-          </div>
+    <div className={styles.paramField} data-type={type}>
+      <label className={styles.paramLabel}>
+        <span>{name}{required && " *"}</span>
+        {type === "boolean" ? (
+          <select {...inputProps} value={value === undefined ? "" : String(value)}
+            onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value === "true")}>
+            <option value="">{required ? "Select" : "Unset"}</option>
+            <option value="true">True</option>
+            <option value="false">False</option>
+          </select>
+        ) : (
+          <input {...inputProps} value={value ?? ""} inputMode={numeric ? "decimal" : undefined}
+            placeholder={!required && value === undefined ? "Unset" : undefined}
+            onChange={(event) => onChange(numeric && event.target.value === "" ? undefined : event.target.value)} />
+        )}
+      </label>
+      {type === "string" && !required && (
+        <button className={styles.unsetBtn} type="button"
+          onClick={() => onChange(value === undefined && (min ?? 0) === 0 ? "" : undefined)}
+          disabled={value === undefined && (min ?? 0) > 0}>
+          {value === undefined ? "Set empty string" : "Unset value"}
+        </button>
+      )}
+      {error && <span className={styles.fieldError} role="alert">{error}</span>}
+    </div>
+  );
+}
 
-          <button
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label="Close"
-          >
+export default function ParameterInput({ tool, inputSchema, inspectionError, initialDevices = [], onClose, onConfirm }) {
+  const [devices, setDevices] = useState([]);
+  const [scanning, setScanning] = useState(true);
+  const [deviceError, setDeviceError] = useState(null);
+  const [selectedDevices, setSelectedDevices] = useState(() => new Set(initialDevices.map(({ adbSerial }) => adbSerial)));
+  const [drafts, setDrafts] = useState(() => new Map(initialDevices.map(({ adbSerial, inputs }) => [adbSerial,
+    Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, typeof value === "number" ? String(value) : value])),
+  ])));
+  const [submitted, setSubmitted] = useState(false);
+  const fields = useMemo(() => readInputFields(inputSchema), [inputSchema]);
+  const selected = devices.filter((device) => device.usable && selectedDevices.has(device.id));
+  const schemaError = fields ? null : inspectionError ??
+    (inputSchema ? "Unsupported input form." : "Package input schema is unavailable. Refresh the library and try again.");
+
+  const loadDevices = useCallback(async () => {
+    setScanning(true);
+    setDeviceError(null);
+    try {
+      const found = await window.adb.getDevices();
+      const usable = new Set(found.filter((device) => device.usable).map((device) => device.id));
+      setDevices(found);
+      setSelectedDevices((previous) => new Set([...previous].filter((id) => usable.has(id))));
+    } catch {
+      setDeviceError("Could not read the device list. Try refreshing.");
+    } finally {
+      setScanning(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadDevices(); }, [loadDevices]);
+
+  function toggleDevice(id) {
+    setSelectedDevices((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function updateValue(id, name, value) {
+    setDrafts((previous) => new Map(previous).set(id, { ...previous.get(id), [name]: value }));
+  }
+
+  function confirm(event) {
+    event.preventDefault();
+    if (!fields || !selected.length || scanning || deviceError) return;
+    setSubmitted(true);
+    const configured = selected.map((device) => ({
+      adbSerial: device.id,
+      ...validateDeviceInputs(fields, drafts.get(device.id) ?? {}),
+    }));
+    if (configured.some(({ errors }) => Object.keys(errors).length)) return;
+    onConfirm(configured.map(({ adbSerial, inputs }) => ({ adbSerial, inputs })));
+  }
+
+  return createPortal(
+    <div className={styles.overlay} onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <form className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="run-config-title"
+        onSubmit={confirm} onKeyDown={(event) => event.key === "Escape" && onClose()}>
+        <div className={styles.header}>
+          <h2 className={styles.title} id="run-config-title">
+            Configure {tool.name || "tool"} <span className={styles.version}>v{tool.version}</span>
+          </h2>
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close" autoFocus>
             <FiX size={18} />
           </button>
         </div>
-
-        {/* ── Devices ── */}
         <div className={styles.section}>
           <div className={styles.sectionHeader}>
-            <span className={styles.sectionTitle}>
-              <MdOutlineDevices size={14} />
-              DEVICES
-            </span>
-            <span className={styles.devicesCount}>
-              {devices?.length || 0} devices connected
-              <button
-                className={`${styles.refreshBtn} ${scanning ? styles.spinning : ""}`}
-                onClick={loadDevices}
-                disabled={scanning}
-                aria-label="Refresh devices"
-              >
-                <FiRefreshCw size={13} />
-              </button>
-            </span>
+            <span>Devices</span>
+            <button type="button" className={styles.refreshBtn} onClick={loadDevices} disabled={scanning}>
+              <FiRefreshCw size={14} /> {scanning ? "Scanning…" : "Refresh devices"}
+            </button>
           </div>
-
+          {schemaError && <p className={styles.fieldError} role="alert">{schemaError}</p>}
+          {deviceError && <p className={styles.fieldError} role="alert">{deviceError}</p>}
+          {!scanning && !deviceError && devices.length === 0 && <p>No devices found.</p>}
           <div className={styles.deviceList}>
-            {devices.map((device) => (
-              <DeviceRow
-                key={device.id}
-                device={device}
-                checked={selectedDevices.has(device.id)}
-                onToggle={toggleDevice}
-              />
-            ))}
+            {devices.map((device) => {
+              const checked = selectedDevices.has(device.id) && device.usable;
+              const draft = drafts.get(device.id) ?? {};
+              const errors = checked && submitted && fields ? validateDeviceInputs(fields, draft).errors : {};
+              return (
+                <div key={device.id}>
+                  <label className={styles.deviceRow} data-checked={checked}>
+                    {device.id.includes("emulator") ? <FiMonitor size={16} /> : <FiSmartphone size={16} />}
+                    <span className={styles.deviceInfo}>
+                      <strong>{device.id}</strong>
+                      <span>{[device.model, device.device, device.usable ? "Connected" : "Unavailable"].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <input type="checkbox" checked={checked} disabled={!device.usable}
+                      onChange={() => toggleDevice(device.id)} />
+                  </label>
+                  {checked && fields && (
+                    <div className={styles.paramRow} role="group" aria-label={`Parameters for ${device.id}`}>
+                      {fields.length === 0 && <span>No parameters required.</span>}
+                      {fields.map((field) => (
+                        <ParameterField key={field.name} field={field}
+                          value={Object.hasOwn(draft, field.name) ? draft[field.name] : undefined}
+                          error={Object.hasOwn(errors, field.name) ? errors[field.name] : undefined}
+                          onChange={(value) => updateValue(device.id, field.name, value)} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
-
-        {/* ── Parameters ── */}
-        <div className={styles.section}>
-          <div className={styles.sectionHeader}>
-            <span className={styles.sectionTitle}>
-              <FiZap size={13} />
-              PARAMETERS
-            </span>
-            <span className={styles.engineLabel}>
-              {tool?.engine || "Shopee Engine v1.2"}
-            </span>
-          </div>
-
-          {paramSets.map((params, i) => (
-            <ParamSet
-              key={i}
-              index={i}
-              params={params}
-              onChange={handleParamChange}
-              onRemove={removeParamSet}
-              canRemove={paramSets?.length > 1}
-            />
-          ))}
-
-          <div className={styles.strategyRow}>
-            <FiZap size={13} className={styles.strategyIcon} />
-            <span className={styles.strategyText}>
-              Execution Strategy: Concurrent Fast-Dispatch
-            </span>
-            <button className={styles.priorityBtn}>Priority Mode</button>
-          </div>
-
-          <button className={styles.addSetBtn} onClick={addParamSet}>
-            <FiPlus size={13} />
-            Add another set of parameter
-          </button>
-        </div>
-
-        {/* ── Footer ── */}
         <div className={styles.footer}>
-          <div className={styles.footerStatus}>
-            <span className={styles.selectedBadge}>
-              Selected: {selectedCount} device{selectedCount !== 1 ? "s" : ""}
-            </span>
-            <span className={styles.footerSep}>•</span>
-            <span
-              className={`${styles.readyText} ${isReady ? styles.readyOn : styles.readyOff}`}
-            >
-              <span className={styles.readyDot} />
-              {isReady ? "Ready to dispatch" : "Select at least 1 device"}
-            </span>
-          </div>
-
+          <span>{selected.length} selected</span>
           <div className={styles.footerActions}>
-            <button className={styles.cancelBtn} onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className={styles.runBtn}
-              onClick={handleRun}
-              disabled={!isReady}
-            >
-              ▷ Run on {selectedCount} Device{selectedCount !== 1 ? "s" : ""}
-            </button>
+            <button type="button" className={styles.cancelBtn} onClick={onClose}>Cancel</button>
+            <button type="submit" className={styles.runBtn}
+              disabled={!selected.length || !fields || scanning || Boolean(deviceError)}>Confirm configuration</button>
           </div>
         </div>
-      </div>
-    </div>
+      </form>
+    </div>,
+    document.body,
   );
-};
-
-export default ParameterInput;
+}

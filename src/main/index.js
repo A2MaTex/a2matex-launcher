@@ -1,10 +1,25 @@
-import { app, BrowserWindow, Menu } from "electron";
+import { app, BrowserWindow } from "electron";
 import path from "node:path";
 import started from "electron-squirrel-startup";
+import { registerPackageHandlers } from "./ipc/packages.js";
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
-if (started) {
+if (started || !app.requestSingleInstanceLock()) {
   app.quit();
+} else {
+  app.on("second-instance", () => {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+
+  app.whenReady().then(() => {
+    registerPackageHandlers();
+    createWindow();
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
 }
 
 const createWindow = () => {
@@ -36,17 +51,6 @@ const createWindow = () => {
     mainWindow.webContents.openDevTools();
   }
 };
-
-// Menu.setApplicationMenu(null);
-
-app.whenReady().then(() => {
-  createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
-  });
-});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

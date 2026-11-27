@@ -17,8 +17,7 @@ const NAV_ITEMS = [
   {
     to: "/",
     icon: <FiGrid size={15} />,
-    label: "Available tool",
-    badge: { text: "12 Live", variant: "live" },
+    label: "Product Library",
     end: true,
   },
   {

@@ -188,7 +188,7 @@ const ProfilePage = () => {
       setForm(merged);
       setAvatar(myProfile.imgBlob);
     } catch (error) {
-      console.log(error);
+      console.error(error);
 
       showToast("Không thể tải thông tin tài khoản.", "error");
     } finally {

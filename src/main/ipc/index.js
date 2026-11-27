@@ -1,9 +1,6 @@
 import { BrowserWindow, ipcMain, shell } from "electron";
 import { getDevices } from "../services/adb/adb.service";
-import {
-  invokeRuntime,
-  registerRuntimeHandlers,
-} from "../services/runtime/main-runtime";
+import { invokeRuntime } from "../services/runtime/main-runtime";
 
 ipcMain.on("window:minimize", (event) => {
   BrowserWindow.fromWebContents(event.sender)?.minimize();
@@ -39,6 +36,4 @@ ipcMain.handle("adb:get-devices", async () => {
   return getDevices();
 });
 
-ipcMain.handle("runtime:run", async () => {
-  return invokeRuntime();
-});
+ipcMain.handle("runtime:run", invokeRuntime);

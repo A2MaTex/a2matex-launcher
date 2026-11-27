@@ -1,174 +1,94 @@
-import {
-  FiDownload,
-  FiExternalLink,
-  FiPlay,
-  FiRefreshCw,
-  FiSquare,
-} from "react-icons/fi";
+﻿import { useState } from "react";
+import { FiDownload, FiPackage, FiPlay, FiRefreshCw } from "react-icons/fi";
+import api from "@lib/axios.js";
 import styles from "../../styles/HomePage.module.css";
-import { useState } from "react";
-/* ── Badge helpers ── */
-const StatusBadge = ({ status }) => {
-  const map = {
-    ready: { label: "Ready", cls: styles.badgeReady },
-    running: { label: "Running", cls: styles.badgeRunning },
-    "not-downloaded": { label: "Chưa tải về", cls: styles.badgePending },
-    "needs-update": { label: "Update available", cls: styles.badgeUpdate },
-  };
-  const { label, cls } = map[status] ?? map.ready;
+
+const PHASES = {
+  AUTHORIZING: "Authorizing download…",
+  DOWNLOADING: "Downloading…",
+  VERIFYING: "Verifying package…",
+  INSTALLING: "Installing package…",
+  SYNCING_METADATA: "Syncing local metadata…",
+};
+const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function thumbnailUrl(value) {
+  if (!value || !URL.canParse(api.defaults.baseURL)) return null;
+  const base = new URL(api.defaults.baseURL);
+  if (!URL.canParse(value, base)) return null;
+  const url = new URL(value, base);
+  return url.origin === base.origin && ["https:", "http:"].includes(url.protocol) ? url.href : null;
+}
+
+function ProductIcon({ thumbnail }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <span className={`${styles.badge} ${cls}`}>
-      <span className={styles.badgeDot} />
-      {label}
+    <span className={styles.cardIcon}>
+      {thumbnail && !failed
+        ? <img className={styles.thumbnail} src={thumbnail} alt="" onError={() => setFailed(true)} />
+        : <FiPackage size={21} />}
     </span>
   );
-};
+}
 
-const ExpiryText = ({ days }) => {
-  if (days === null) return <span style={{ color: "#4ade80" }}>Forever</span>;
-  const color = days < 60 ? "#f97316" : "#4ade80";
-  return <span style={{ color }}>{days} days remaining</span>;
-};
-
-/* ── Tool card ── */
-const ToolCard = ({ tool, onDownload, onRun, onStop, onOpenInterface }) => {
-  const [downloading, setDownloading] = useState(false);
-
-  const handleDownload = async () => {
-    setDownloading(true);
-    try {
-      await onDownload(tool);
-    } finally {
-      setDownloading(false);
-    }
-  };
+export default function ToolCard({ product, installed, action, available, disabled, operation, message, onAction, onCancel }) {
+  const thumbnail = thumbnailUrl(product.thumbnailUrl);
+  const isRun = action === "Run Tool";
+  const status = !available ? "Access unavailable" : installed?.status === "unavailable" ? "Storage unavailable" :
+    installed?.status === "busy" ? "Checking installation" : {
+      "Run Tool": "Ready", Download: "Not downloaded", Repair: "Repair needed", Update: "Update available", Sync: "Sync pending",
+    }[action];
+  const badge = available && isRun ? styles.badgeReady : action === "Update" ? styles.badgeUpdate : styles.badgePending;
+  const notice = message?.text ?? installed?.message ?? installed?.inspectionError;
+  const expiresAt = product.entitlement.expiresAt;
+  const showProgress = operation?.phase === "DOWNLOADING" && operation.totalBytes > 0;
+  const canCancel = ["AUTHORIZING", "DOWNLOADING", "VERIFYING"].includes(operation?.phase);
+  const Icon = isRun ? FiPlay : action === "Download" ? FiDownload : FiRefreshCw;
 
   return (
-    <div className={styles.card}>
-      {/* Card header */}
+    <article className={styles.card}>
       <div className={styles.cardHeader}>
         <div className={styles.cardMeta}>
-          <span className={styles.cardIcon}>{tool.icon}</span>
+          <ProductIcon key={thumbnail} thumbnail={thumbnail} />
           <div>
-            <span className={styles.cardName}>{tool.name}</span>
-            <span className={styles.versionTag}>v{tool.version}</span>
+            <span className={styles.cardName}>{product.name || "Unnamed product"}</span>
+            <p className={styles.publisher}>{product.publisherDisplayName}</p>
           </div>
         </div>
-        <StatusBadge status={tool.status} />
+        {status && <span className={styles.badge + " " + badge}><span className={styles.badgeDot} />{status}</span>}
       </div>
-
-      <p className={styles.publisher}>
-        Publisher: {tool.publisher}{" "}
-        <span className={styles.publisherDot}>•</span>
-      </p>
-
-      {/* Info row */}
+      {product.shortDescription && <p className={styles.productDescription}>{product.shortDescription}</p>}
       <div className={styles.infoRow}>
         <div className={styles.infoItem}>
-          <span className={styles.infoLabel}>License</span>
-          <span className={styles.infoValue}>{tool.license}</span>
+          <span className={styles.infoLabel}>Available</span>
+          <span className={styles.infoValue}>{product.currentRelease.version}</span>
         </div>
-
         <div className={styles.infoItem}>
-          <span className={styles.infoLabel}>Expiry date</span>
-          <span className={styles.infoValue}>
-            <ExpiryText days={tool.expiryDays} />
-          </span>
+          <span className={styles.infoLabel}>Installed</span>
+          <span className={styles.infoValue}>{installed?.inspection?.package.version ?? installed?.record?.version ?? "—"}</span>
         </div>
-
         <div className={styles.infoItem}>
-          {tool.resource && (
-            <>
-              <span className={styles.infoLabel}>Resource</span>
-              <span className={styles.infoValue}>{tool.resource}</span>
-            </>
-          )}
-          {tool.socketStatus && (
-            <>
-              <span className={styles.infoLabel}>Socket Status</span>
-              <span className={styles.infoValue} style={{ color: "#4ade80" }}>
-                Connected {tool.socketStatus.replace("Connected ", "")}
-              </span>
-            </>
-          )}
-          {tool.folderSize && (
-            <>
-              <span className={styles.infoLabel}>Folder size</span>
-              <span className={styles.infoValue}>{tool.folderSize}</span>
-            </>
-          )}
+          <span className={styles.infoLabel}>Access expires</span>
+          <span className={styles.infoValue}>{expiresAt ? dates.format(new Date(expiresAt)) : "Lifetime"}</span>
         </div>
       </div>
-
-      {/* Actions row */}
+      {notice && <p className={styles.libraryNotice} role={message?.kind === "info" ? "status" : "alert"}>{notice}</p>}
       <div className={styles.cardActions}>
-        {/* Left side: download status / update */}
-        <div className={styles.actionsLeft}>
-          {tool.downloaded && !tool.hasUpdate && (
-            <span className={styles.downloadedLabel}>
-              ✓ Downloaded v{tool.downloadedVersion}{" "}
-              {tool.status !== "running" && <button className={styles.checkUpdateBtn}>(Check Update)</button>}
-            </span>
-          )}
-          {tool.hasUpdate && (
-            <button
-              className={styles.checkUpdateBtnStandalone}
-              onClick={() => onDownload(tool)}
-            >
-              <FiRefreshCw size={12} />
-              Check for Update
-            </button>
-          )}
-          {!tool.downloaded && (
-            <button
-              className={styles.downloadBtn}
-              onClick={handleDownload}
-              disabled={downloading}
-            >
-              {downloading ? (
-                <>
-                  <span className={styles.spinner} />
-                  Downloading…
-                </>
-              ) : (
-                <>
-                  <FiDownload size={14} />
-                  Download ({tool.downloadSize})
-                </>
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Right side: run / stop / open */}
-        <div className={styles.actionsRight}>
-          {tool.status === "running" ? (
-            <>
-              <button className={styles.stopBtn} onClick={() => onStop(tool)}>
-                <FiSquare size={12} />
-                Stop
-              </button>
-              <button
-                className={styles.openBtn}
-                onClick={() => onOpenInterface(tool)}
-              >
-                <FiExternalLink size={13} />
-                Open Tool Interface
-              </button>
-            </>
-          ) : (
-            <button
-              className={`${styles.runBtn} ${!tool.downloaded ? styles.runBtnDisabled : ""}`}
-              onClick={() => tool.downloaded && onRun(tool)}
-              disabled={!tool.downloaded}
-            >
-              <FiPlay size={12} />
-              Run Tool
-            </button>
-          )}
-        </div>
+        {operation ? (
+          <>
+            <div className={styles.progressArea} role="status">
+              <span>{PHASES[operation.phase]} {showProgress && Math.floor(100 * operation.downloadedBytes / operation.totalBytes) + "%"}</span>
+              {showProgress && <progress aria-label="Package download" max={operation.totalBytes} value={operation.downloadedBytes} />}
+            </div>
+            {canCancel && <button type="button" className={styles.openBtn} onClick={onCancel}>Cancel</button>}
+          </>
+        ) : action && (
+          <button type="button" className={isRun ? styles.runBtn : styles.downloadBtn}
+            onClick={onAction} disabled={disabled || !available}>
+            <Icon size={14} />{action === "Sync" ? "Retry sync" : action}
+          </button>
+        )}
       </div>
-    </div>
+    </article>
   );
-};
-export default ToolCard;
+}

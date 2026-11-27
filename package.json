@@ -6,13 +6,14 @@
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {
-    "build": "vite build",
+    "build": "vite build --config vite.renderer.config.mjs",
     "dist": "electron-forge package && electron-builder --prepackaged \"out/a2matex-launcher-win32-x64\" --win nsis",
     "start": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "echo \"No linting configured\""
+    "lint": "echo \"No linting configured\"",
+    "test": "node --test test/package-store.test.mjs"
   },
   "build": {
     "appId": "com.a2matex.launcher",

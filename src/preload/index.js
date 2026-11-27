@@ -12,3 +12,4 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
 import "./preload-adb"
 import "./preload-runtime"
+import "./preload-packages"
