@@ -5,17 +5,12 @@ import HomePage from "@/features/tools/HomePage";
 import ExpireTools from "@/features/tools/ExpireTools";
 import UpdateRuntime from "@/features/runtime/UpdateRuntime";
 import AppLayout from "@/common/components/layout/AppLayout";
-import RuntimeDemo from "@/features/renderer-example";
 
 export const router = createHashRouter([
   {
     path: "/login",
     element: <LoginPage />,
   },
-  // {
-  //   path: "/",
-  //   element: <RuntimeDemo />,
-  // },
   {
     element: <AppLayout />,
     children: [

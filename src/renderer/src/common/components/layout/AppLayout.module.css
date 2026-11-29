@@ -1,12 +1,11 @@
-.layout {
+﻿.layout {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #0c0f18;
-  color: #e2e8f0;
+  background: var(--bg);
+  color: var(--text);
 }
 
-/* Sidebar + content row */
 .body {
   flex: 1;
   min-height: 0;
@@ -16,15 +15,11 @@
 .main {
   flex: 1;
   display: flex;
-  margin-left: var(--sidebar-w, 280px);
-  margin-top: 36px;
   flex-direction: column;
-  overflow-y: auto;
+  min-height: 0;
   min-width: 0;
-  scrollbar-width: none;
-  transition: margin-left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.main::-webkit-scrollbar {
-  display: none;
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 95% 0%, #10242d, transparent 56%),
+    var(--bg);
 }

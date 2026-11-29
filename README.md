@@ -75,6 +75,37 @@ Packages are installed under the Windows Documents folder at
 `a2matex/products/<productId>/package.a2m`. Use `npm test` to run package
 installation and recovery tests.
 
+## Test a protected Product run
+
+Use a staging Backend with execution authorization enabled, a Customer
+entitled to the installed package, and a local Runtime with the matching
+verification key and at least one READY Android device. In the PowerShell
+session that starts Runtime, set the Production authorization variables.
+Use a trusted JSON file that maps each Backend signing key ID to its PEM
+public verification key.
+
+```powershell
+$env:A2MATEX_RUNTIME_PRODUCTION_AUTHORIZATION_ENABLED = 'true'
+$env:A2MATEX_RUNTIME_PRODUCTION_VERIFICATION_KEYS = Get-Content -LiteralPath 'C:\path\to\staging-verification-keys.json' -Raw
+make run
+```
+
+Run these commands in the Runtime repository. If Runtime is already running,
+restart it so it reads the new configuration. A prepare response of HTTP 503
+with `authorization_disabled` in the Runtime log indicates authorization was
+disabled when Runtime started.
+
+Enable the Run flow before starting Launcher in a separate PowerShell session.
+
+```powershell
+$env:VITE_ENABLE_PRODUCT_RUN = 'true'
+npm start
+```
+
+Open **Run Tool**, choose devices, enter inputs, and press **Run**. The
+Product Library shows the admitted run. Use **Refresh run status** to read
+its latest status.
+
 ## Project Structure
 
 The project follows an Electron architecture with separate main-process and renderer-process code.

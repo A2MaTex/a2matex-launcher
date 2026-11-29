@@ -10,6 +10,5 @@ contextBridge.exposeInMainWorld("electronAPI", {
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
 });
 
-import "./preload-adb"
 import "./preload-runtime"
 import "./preload-packages"

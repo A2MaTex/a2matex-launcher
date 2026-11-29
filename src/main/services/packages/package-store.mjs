@@ -248,6 +248,10 @@ export function createPackageStore({ documents, origins, fetchFile = fetch }) {
   return {
     productsDirectory,
 
+    async inspectInstalled(productId) {
+      return inspectAt(await productsDirectory(), productId);
+    },
+
     async listInstalled() {
       try {
         const products = await productsDirectory();

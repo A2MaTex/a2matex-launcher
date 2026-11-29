@@ -51,7 +51,6 @@ const Header = ({ user, avatar }) => {
           <div className={styles.controlBar} aria-label="Main navigation">
             <button
               className={styles.controlButton}
-              styles="color: white"
               onClick={minimize}
               aria-label="Minimize"
             >
@@ -60,7 +59,6 @@ const Header = ({ user, avatar }) => {
 
             <button
               className={styles.controlButton}
-              styles="color: white"
               onClick={maximize}
               aria-label="Maximize"
             >
@@ -69,7 +67,6 @@ const Header = ({ user, avatar }) => {
 
             <button
               className={styles.controlButton}
-              styles="color: white"
               onClick={close}
               aria-label="Close"
             >

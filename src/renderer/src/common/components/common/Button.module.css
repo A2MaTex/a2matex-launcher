@@ -5,7 +5,7 @@
   justify-content: center;
   gap: 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   font-family: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -22,7 +22,7 @@
 }
 
 .btn:focus-visible {
-  outline: 2px solid #00e5cc;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -59,7 +59,7 @@
 /* Primary – animated cyan→green gradient with glow */
 .primary {
   /* Oversized gradient so we can shift background-position on hover */
-  background: linear-gradient(90deg, #00d9f5 0%, #00e5cc 35%, #00f59b 100%);
+  background: var(--accent-gradient);
   background-size: 200% 100%;
   background-position: 0% 50%;
   color: #07111a;
@@ -116,14 +116,14 @@
 
 /* Secondary – dark filled */
 .secondary {
-  background: #1e2130;
+  background: var(--surface-raised);
   color: #e2e8f0;
-  border: 1px solid #2e3448;
+  border: 1px solid var(--border);
 }
 
 .secondary:hover:not(:disabled) {
-  background: #252a3d;
-  border-color: #3a4060;
+  background: #193544;
+  border-color: var(--border-accent);
 }
 
 /* Ghost – transparent with border */
@@ -132,28 +132,21 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  border: 1px solid #1e2537;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: #94a3b8;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
-  background: #0d111e;
+  background: var(--surface);
   transition: border-color 0.2s, color 0.2s;
   cursor: pointer;
 }
 
 .ghost:hover:not(:disabled) {
-  border-color: #00e5cc;
-  color: #00e5cc;
+  border-color: var(--accent);
+  color: var(--accent);
 }
-/* .ghost {
-  background: transparent;
-  color: #e2e8f0;
-  border: 1px solid #2e3448;
-}
-
-
 /* ── Full width ── */
 .fullWidth {
   width: 100%;

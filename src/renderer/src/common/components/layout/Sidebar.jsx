@@ -33,7 +33,7 @@ const NAV_ITEMS = [
   },
 ];
 
-const Sidebar = ({ user, collapsed = false, onCollapse }) => {
+const Sidebar = ({ collapsed = false, onCollapse }) => {
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
@@ -58,7 +58,10 @@ const Sidebar = ({ user, collapsed = false, onCollapse }) => {
           </div>
         )}
         <button
+          type="button"
           className={styles.collapseBtn}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           onClick={() => onCollapse?.(!collapsed)}
         >
           {collapsed ? (
@@ -105,6 +108,7 @@ const Sidebar = ({ user, collapsed = false, onCollapse }) => {
       {/* ── Footer ── */}
       <div className={styles.footer}>
         <button
+          type="button"
           className={styles.signOutBtn}
           onClick={handleSignOut}
           title={collapsed ? "Sign out" : undefined}

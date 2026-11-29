@@ -31,10 +31,15 @@ function isSize(value) {
     Number(value) <= PACKAGE_SIZE_LIMIT;
 }
 
-function validIdentity(value) {
-  return isProductId(value.productId) && isProductId(value.releaseId) &&
+export function isPackageIdentity(value) {
+  return isProductId(value?.productId) && isProductId(value.releaseId) &&
     typeof value.version === "string" && value.version.length <= 100 &&
     isPackageHash(value.packageHash);
+}
+
+export function samePackageIdentity(first, second) {
+  return isPackageIdentity(first) && isPackageIdentity(second) &&
+    IDENTITY_FIELDS.every((field) => first[field] === second[field]);
 }
 
 export function packagePath(productId) {
@@ -42,7 +47,7 @@ export function packagePath(productId) {
 }
 
 export function isInstallRecord(value, productId) {
-  return hasFields(value, RECORD_FIELDS) && validIdentity(value) && value.productId === productId &&
+  return hasFields(value, RECORD_FIELDS) && isPackageIdentity(value) && value.productId === productId &&
     isSize(value.packageSizeBytes) && value.relativeFilePath === packagePath(productId) &&
     isTimestamp(value.downloadedAt);
 }
@@ -56,7 +61,7 @@ export function httpsUrl(value) {
 
 export function validateDownload(value, productId, now = Date.now()) {
   if (!hasFields(value, DOWNLOAD_FIELDS) || !hasFields(value.package, IDENTITY_FIELDS) ||
-      !validIdentity(value.package) || value.package.productId !== productId ||
+      !isPackageIdentity(value.package) || value.package.productId !== productId ||
       !isSize(value.packageSizeBytes) || !httpsUrl(value.downloadUrl) || !isTimestamp(value.expiresAt)) {
     throw new Error("The server returned invalid package download details.");
   }

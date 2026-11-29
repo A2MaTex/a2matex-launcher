@@ -1,7 +1,8 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FiMonitor, FiRefreshCw, FiSmartphone, FiX } from "react-icons/fi";
-import { readInputFields, validateDeviceInputs } from "../../input-schema.mjs";
+import { readInputFields, validateDeviceInputs, validateRunDevices } from "../../input-schema.mjs";
+import { useDeviceInventory } from "../../device-inventory.mjs";
 import styles from "../../styles/ParameterInput.module.css";
 
 function ParameterField({ field, value, error, onChange }) {
@@ -42,38 +43,59 @@ function ParameterField({ field, value, error, onChange }) {
   );
 }
 
-export default function ParameterInput({ tool, inputSchema, inspectionError, initialDevices = [], onClose, onConfirm }) {
-  const [devices, setDevices] = useState([]);
-  const [scanning, setScanning] = useState(true);
-  const [deviceError, setDeviceError] = useState(null);
+const runErrors = {
+  PACKAGE_NOT_READY: "The installed package is no longer ready. Close this dialog and refresh the library.",
+  CUSTOMER_SIGN_IN_REQUIRED: "Sign in again before running this product.",
+  AUTHORIZATION_DENIED: "Your account is not authorized to run this product.",
+  BACKEND_AUTHORIZATION_FAILED: "Could not obtain authorization. Try again.",
+  BACKEND_AUTHORIZATION_UNREACHABLE: "Could not reach Backend for run authorization. Check your connection and try again.",
+  BACKEND_PACKAGE_UNAVAILABLE: "Backend could not authorize this installed release. Refresh your library and check for an updated release.",
+  AUTHORIZATION_INVALID: "Runtime rejected authorization for this run.",
+  AUTHORIZATION_SESSION_UNAVAILABLE: "The Runtime session expired or changed. Try Run again.",
+  RUNTIME_BUSY: "Runtime is busy with another run or package operation.",
+  RUNTIME_UNAVAILABLE: "Could not reach Runtime. Check that it is running and try again.",
+  RUNTIME_SESSION_CHANGED: "The Runtime session changed. Try Run again to reconnect.",
+  PRODUCT_PREPARATION_UNAVAILABLE: "Runtime could not prepare the product (HTTP 503). Check Product authorization, the Backend public verification key, and the Runtime log.",
+  ADB_UNAVAILABLE: "Runtime could not check the selected Android devices. Refresh devices and try again.",
+  DEVICE_NOT_READY: "A selected device is no longer ready. Refresh devices before running again.",
+  DEVICE_NOT_FOUND: "A selected device is no longer connected. Refresh devices before running again.",
+  DEVICE_OFFLINE: "A selected device is offline. Refresh devices before running again.",
+  DEVICE_UNAUTHORIZED: "A selected device has not authorized ADB.",
+  PAYLOAD_TOO_LARGE: "The device inputs are too large. Reduce the input size and try again.",
+  INTENT_CHANGED: "The run configuration changed. Check your selection and try again.",
+  PRODUCT_RUN_DISABLED: "Product execution is disabled in this build.",
+};
+
+export default function ParameterInput({ tool, inputSchema, inspectionError, initialDevices = [], executionEnabled, onClose, onRun }) {
+  const { devices: inventory, scanning: loading, deviceError, load, refresh } = useDeviceInventory();
+  const scanning = loading || (inventory === null && !deviceError);
   const [selectedDevices, setSelectedDevices] = useState(() => new Set(initialDevices.map(({ adbSerial }) => adbSerial)));
   const [drafts, setDrafts] = useState(() => new Map(initialDevices.map(({ adbSerial, inputs }) => [adbSerial,
     Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, typeof value === "number" ? String(value) : value])),
   ])));
   const [submitted, setSubmitted] = useState(false);
+  const [runStatus, setRunStatus] = useState("idle");
+  const [runError, setRunError] = useState(null);
+  const submitting = useRef(false);
   const fields = useMemo(() => readInputFields(inputSchema), [inputSchema]);
-  const selected = devices.filter((device) => device.usable && selectedDevices.has(device.id));
+  const devices = new Map((inventory ?? []).map((device) => [device.id, device]));
+  for (const id of selectedDevices) {
+    if (!devices.has(id)) devices.set(id, { id, usable: false });
+  }
+  const selectionUnavailable = inventory !== null && [...selectedDevices].some((id) => !devices.get(id).usable);
+  const checking = runStatus === "checking";
   const schemaError = fields ? null : inspectionError ??
     (inputSchema ? "Unsupported input form." : "Package input schema is unavailable. Refresh the library and try again.");
 
-  const loadDevices = useCallback(async () => {
-    setScanning(true);
-    setDeviceError(null);
-    try {
-      const found = await window.adb.getDevices();
-      const usable = new Set(found.filter((device) => device.usable).map((device) => device.id));
-      setDevices(found);
-      setSelectedDevices((previous) => new Set([...previous].filter((id) => usable.has(id))));
-    } catch {
-      setDeviceError("Could not read the device list. Try refreshing.");
-    } finally {
-      setScanning(false);
-    }
-  }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => { void loadDevices(); }, [loadDevices]);
+  function clearValidationStatus() {
+    if (runStatus === "validated" || runStatus === "error") setRunStatus("idle");
+    setRunError(null);
+  }
 
   function toggleDevice(id) {
+    clearValidationStatus();
     setSelectedDevices((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
@@ -83,61 +105,87 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
   }
 
   function updateValue(id, name, value) {
+    clearValidationStatus();
     setDrafts((previous) => new Map(previous).set(id, { ...previous.get(id), [name]: value }));
   }
 
-  function confirm(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!fields || !selected.length || scanning || deviceError) return;
+    if (submitting.current || !fields || scanning || deviceError || runStatus === "changed" ||
+        runStatus === "validated") return;
     setSubmitted(true);
-    const configured = selected.map((device) => ({
-      adbSerial: device.id,
-      ...validateDeviceInputs(fields, drafts.get(device.id) ?? {}),
-    }));
-    if (configured.some(({ errors }) => Object.keys(errors).length)) return;
-    onConfirm(configured.map(({ adbSerial, inputs }) => ({ adbSerial, inputs })));
+    const configured = validateRunDevices(fields, [...selectedDevices], inventory ?? [], drafts);
+    if (!configured) return;
+    submitting.current = true;
+    setRunStatus("checking");
+    setRunError(null);
+    try {
+      const result = await onRun(configured);
+      const code = result.error?.code;
+      setRunStatus(result.ok || code === "START_UNCERTAIN" ? "validated" : code === "PACKAGE_NOT_READY" ? "changed" : "error");
+      if (code === "RUNTIME_REQUEST_FAILED") {
+        setRunError(`Runtime rejected the request (HTTP ${result.error.status}). Check the Runtime log.`);
+      } else if (code && code !== "START_UNCERTAIN") {
+        const message = runErrors[code] ?? "Could not start the product. Try again.";
+        const { phase, status, traceId } = result.error;
+        const details = phase === "authorize" && status
+          ? ` (HTTP ${status}${traceId ? `, trace ID ${traceId}` : ""})`
+          : "";
+        setRunError(message + details);
+      }
+    } catch {
+      setRunStatus("error");
+      setRunError(executionEnabled ? "Could not start the product. Try again." : "Could not validate the configuration. Try again.");
+    } finally {
+      submitting.current = false;
+    }
   }
 
   return createPortal(
-    <div className={styles.overlay} onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div className={styles.overlay} onClick={(event) => !checking && event.target === event.currentTarget && onClose()}>
       <form className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="run-config-title"
-        onSubmit={confirm} onKeyDown={(event) => event.key === "Escape" && onClose()}>
+        onSubmit={submit} onKeyDown={(event) => !checking && event.key === "Escape" && onClose()}>
         <div className={styles.header}>
           <h2 className={styles.title} id="run-config-title">
             Configure {tool.name || "tool"} <span className={styles.version}>v{tool.version}</span>
           </h2>
-          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close" autoFocus>
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close" disabled={checking} autoFocus>
             <FiX size={18} />
           </button>
         </div>
         <div className={styles.section}>
           <div className={styles.sectionHeader}>
             <span>Devices</span>
-            <button type="button" className={styles.refreshBtn} onClick={loadDevices} disabled={scanning}>
+            <button type="button" className={styles.refreshBtn} onClick={() => {
+              clearValidationStatus();
+              void refresh();
+            }} disabled={scanning || checking}>
               <FiRefreshCw size={14} /> {scanning ? "Scanning…" : "Refresh devices"}
             </button>
           </div>
           {schemaError && <p className={styles.fieldError} role="alert">{schemaError}</p>}
           {deviceError && <p className={styles.fieldError} role="alert">{deviceError}</p>}
-          {!scanning && !deviceError && devices.length === 0 && <p>No devices found.</p>}
+          {selectionUnavailable && <p className={styles.fieldError} role="alert">Deselect unavailable devices to continue.</p>}
+          {!scanning && !deviceError && devices.size === 0 && <p>No devices found.</p>}
+          {runError && <p className={styles.fieldError} role="alert">{runError}</p>}
           <div className={styles.deviceList}>
-            {devices.map((device) => {
-              const checked = selectedDevices.has(device.id) && device.usable;
+            {[...devices.values()].map((device) => {
+              const checked = selectedDevices.has(device.id);
               const draft = drafts.get(device.id) ?? {};
-              const errors = checked && submitted && fields ? validateDeviceInputs(fields, draft).errors : {};
+              const errors = checked && device.usable && submitted && fields ? validateDeviceInputs(fields, draft).errors : {};
               return (
                 <div key={device.id}>
                   <label className={styles.deviceRow} data-checked={checked}>
                     {device.id.includes("emulator") ? <FiMonitor size={16} /> : <FiSmartphone size={16} />}
                     <span className={styles.deviceInfo}>
                       <strong>{device.id}</strong>
-                      <span>{[device.model, device.device, device.usable ? "Connected" : "Unavailable"].filter(Boolean).join(" · ")}</span>
+                      <span>{device.usable ? "Connected" : "Unavailable"}</span>
                     </span>
-                    <input type="checkbox" checked={checked} disabled={!device.usable}
+                    <input type="checkbox" checked={checked} disabled={checking || (!device.usable && !checked)}
                       onChange={() => toggleDevice(device.id)} />
                   </label>
-                  {checked && fields && (
-                    <div className={styles.paramRow} role="group" aria-label={`Parameters for ${device.id}`}>
+                  {checked && device.usable && fields && (
+                    <fieldset className={styles.paramRow} aria-label={`Parameters for ${device.id}`} disabled={checking}>
                       {fields.length === 0 && <span>No parameters required.</span>}
                       {fields.map((field) => (
                         <ParameterField key={field.name} field={field}
@@ -145,7 +193,7 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
                           error={Object.hasOwn(errors, field.name) ? errors[field.name] : undefined}
                           onChange={(value) => updateValue(device.id, field.name, value)} />
                       ))}
-                    </div>
+                    </fieldset>
                   )}
                 </div>
               );
@@ -153,11 +201,16 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
           </div>
         </div>
         <div className={styles.footer}>
-          <span>{selected.length} selected</span>
+          <span>{selectedDevices.size} selected</span>
+          {!executionEnabled && <span role="status">
+            {runStatus === "validated" ? "Configuration validated." : "Run validates the configuration in this build."}
+          </span>}
           <div className={styles.footerActions}>
-            <button type="button" className={styles.cancelBtn} onClick={onClose}>Cancel</button>
+            <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={checking}>Cancel</button>
             <button type="submit" className={styles.runBtn}
-              disabled={!selected.length || !fields || scanning || Boolean(deviceError)}>Confirm configuration</button>
+              disabled={!selectedDevices.size || !fields || scanning || Boolean(deviceError) ||
+                selectionUnavailable || checking || runStatus === "changed" ||
+                runStatus === "validated"}>{checking ? (executionEnabled ? "Starting…" : "Validating…") : "Run"}</button>
           </div>
         </div>
       </form>

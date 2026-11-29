@@ -35,7 +35,6 @@ const AppLayout = () => {
       >
         {!!user && (
           <Sidebar
-            user={user}
             collapsed={collapsed}
             onCollapse={setCollapsed}
           />

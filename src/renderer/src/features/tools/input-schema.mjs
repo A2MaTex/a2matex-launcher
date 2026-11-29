@@ -1,3 +1,5 @@
+import { isADBSerial } from "../../../../shared/product-run-contract.mjs";
+
 const constraintsByType = {
   string: ["minLength", "maxLength"],
   integer: ["minimum", "maximum"],
@@ -49,7 +51,7 @@ export function validateDeviceInputs(fields, draft) {
     if (type === "integer" || type === "number") {
       const literal = type === "integer"
         ? /^[+-]?\d+$/ : /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-      if (!literal.test(raw)) {
+      if (typeof raw !== "string" || !literal.test(raw)) {
         errors[name] = type === "integer" ? "Enter a safe integer." : "Enter a finite number.";
         continue;
       }
@@ -58,6 +60,9 @@ export function validateDeviceInputs(fields, draft) {
         errors[name] = type === "integer" ? "Enter a safe integer." : "Enter a finite number.";
         continue;
       }
+    } else if (typeof raw !== type) {
+      errors[name] = type === "string" ? "Enter text." : "Select true or false.";
+      continue;
     }
     const measured = type === "string" ? value.length : value;
     if (min !== undefined && measured < min) {
@@ -69,4 +74,19 @@ export function validateDeviceInputs(fields, draft) {
     }
   }
   return { inputs: Object.fromEntries(entries), errors };
+}
+
+export function validateRunDevices(fields, serials, inventory, drafts) {
+  const selected = new Set(serials);
+  if (!selected.size || selected.size !== serials.length) return null;
+
+  const ready = new Set(inventory.filter(({ usable }) => usable).map(({ id }) => id));
+  const devices = [];
+  for (const adbSerial of selected) {
+    if (!isADBSerial(adbSerial) || !ready.has(adbSerial)) return null;
+    const { inputs, errors } = validateDeviceInputs(fields, drafts.get(adbSerial) ?? {});
+    if (Object.keys(errors).length > 0) return null;
+    devices.push({ adbSerial, inputs });
+  }
+  return devices;
 }

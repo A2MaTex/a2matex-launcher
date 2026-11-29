@@ -1,7 +1,6 @@
 /* ── Base ──────────────────────────────────────────────────────── */
 .page {
-  color: #e2e8f0;
-  min-height: 100vh;
+  color: var(--text);
   padding: 32px 0 60px;
 }
 
@@ -21,7 +20,7 @@
   justify-content: center;
   gap: 12px;
   height: 60vh;
-  color: #4b5268;
+  color: var(--muted);
   font-size: 14px;
 }
 
@@ -31,7 +30,7 @@
 
 .spinIcon {
   animation: spin 1s linear infinite;
-  color: #00e5cc;
+  color: var(--accent);
 }
 
 /* ── Toast ─────────────────────────────────────────────────────── */
@@ -59,7 +58,7 @@
 .toast_success {
   background: rgba(0, 229, 204, 0.12);
   border: 1px solid rgba(0, 229, 204, 0.35);
-  color: #00e5cc;
+  color: var(--accent);
 }
 
 .toast_error {
@@ -73,8 +72,8 @@
   display: flex;
   align-items: flex-start;
   gap: 24px;
-  background: #0d111e;
-  border: 1px solid #1e2537;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 24px 28px;
 }
@@ -89,8 +88,8 @@
   width: 120px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #111827;
-  border: 1px solid #1e2537;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -112,12 +111,14 @@
   height: 12px;
   border-radius: 50%;
   background: #22c55e;
-  border: 2px solid #0d111e;
+  border: 2px solid var(--surface);
 }
 
 /* Banner info */
 .bannerInfo {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -133,7 +134,7 @@
 .bannerName {
   font-size: 22px;
   font-weight: 800;
-  color: #f1f5f9;
+  color: var(--text);
   margin: 0;
 }
 
@@ -144,7 +145,7 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.8px;
-  color: #00e5cc;
+  color: var(--accent);
   background: rgba(0, 229, 204, 0.1);
   border: 1px solid rgba(0, 229, 204, 0.25);
   border-radius: 4px;
@@ -154,7 +155,7 @@
 
 .bannerBio {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--muted);
   line-height: 1.55;
   margin: 0;
   max-width: 440px;
@@ -166,7 +167,7 @@
   gap: 16px;
   flex-wrap: wrap;
   font-size: 11px;
-  color: #4b5268;
+  color: var(--muted);
 }
 
 .bannerMeta span {
@@ -188,11 +189,11 @@
   transition: color 0.15s;
 }
 
-.metaBtn:hover { color: #00e5cc; }
+.metaBtn:hover { color: var(--accent); }
 
 .metaBtnDanger {
   composes: metaBtn;
-  color: #6b7280;
+  color: var(--muted);
 }
 
 .metaBtnDanger:hover { color: #ef4444; }
@@ -201,8 +202,8 @@
 .balanceCard {
   flex-shrink: 0;
   min-width: 200px;
-  background: #111827;
-  border: 1px solid #1e2537;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 16px 20px;
   display: flex;
@@ -217,13 +218,13 @@
   font-size: 10px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: #4b5268;
+  color: var(--muted);
 }
 
 .balanceAmount {
   font-size: 26px;
   font-weight: 800;
-  color: #f1f5f9;
+  color: var(--text);
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -232,12 +233,12 @@
 .balanceCurrency {
   font-size: 12px;
   font-weight: 500;
-  color: #4b5268;
+  color: var(--muted);
 }
 
 .balanceFuel {
   font-size: 11px;
-  color: #00e5cc;
+  color: var(--accent);
   margin: 0;
 }
 
@@ -245,7 +246,7 @@
   margin-top: 4px;
   padding: 8px 0;
   background: none;
-  border: 1px solid #1e2537;
+  border: 1px solid var(--border);
   border-radius: 6px;
   color: #94a3b8;
   font-size: 12px;
@@ -255,8 +256,8 @@
 }
 
 .topUpBtn:hover {
-  border-color: #00e5cc;
-  color: #00e5cc;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ── Publisher banner ──────────────────────────────────────────── */
@@ -264,9 +265,9 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  background: #0d111e;
-  border: 1px solid #1e2537;
-  border-left: 3px solid #00e5cc;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
   border-radius: 10px;
   padding: 20px 24px;
 }
@@ -280,7 +281,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #00e5cc;
+  color: var(--accent);
   flex-shrink: 0;
 }
 
@@ -291,13 +292,13 @@
 .publisherText h3 {
   font-size: 15px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text);
   margin: 0 0 6px;
 }
 
 .publisherText p {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--muted);
   margin: 0;
   line-height: 1.6;
 }
@@ -310,7 +311,7 @@
   background: rgba(0, 229, 204, 0.1);
   border: 1px solid rgba(0, 229, 204, 0.3);
   border-radius: 8px;
-  color: #00e5cc;
+  color: var(--accent);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -325,7 +326,7 @@
 /* ── Main grid ─────────────────────────────────────────────────── */
 .mainGrid {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
   gap: 20px;
   align-items: start;
 }
@@ -339,8 +340,8 @@
 
 /* ── Card ──────────────────────────────────────────────────────── */
 .card {
-  background: #0d111e;
-  border: 1px solid #1e2537;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 24px 24px 28px;
   display: flex;
@@ -354,10 +355,10 @@
   gap: 8px;
   font-size: 15px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text);
   margin: 0;
   padding-bottom: 16px;
-  border-bottom: 1px solid #1e2537;
+  border-bottom: 1px solid var(--border);
 }
 
 /* ── Form helpers ──────────────────────────────────────────────── */
@@ -380,7 +381,7 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.8px;
-  color: #4b5268;
+  color: var(--muted);
   text-transform: uppercase;
 }
 
@@ -388,7 +389,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #00e5cc;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 600;
 }
@@ -414,16 +415,16 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 2px solid #1e2537;
-  background: #111827;
+  border: 2px solid var(--border);
+  background: var(--surface-raised);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
   flex-shrink: 0;
 }
 
 .radioActive {
-  border-color: #00e5cc;
-  background: #00e5cc;
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 /* Bio */
@@ -435,15 +436,15 @@
 
 .bioCount {
   font-size: 11px;
-  color: #4b5268;
+  color: var(--muted);
 }
 
 .textarea {
   width: 100%;
-  background: #111827;
-  border: 1px solid #1e2537;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 13px;
   line-height: 1.6;
   padding: 10px 14px;
@@ -455,11 +456,11 @@
 }
 
 .textarea:focus {
-  border-color: #00e5cc;
+  border-color: var(--accent);
 }
 
 .textarea::placeholder {
-  color: #374151;
+  color: var(--muted);
 }
 
 /* ── Socials ───────────────────────────────────────────────────── */
@@ -467,7 +468,7 @@
   margin-left: auto;
   font-size: 10px;
   font-weight: 600;
-  color: #4b5268;
+  color: var(--muted);
   letter-spacing: 0.8px;
 }
 
@@ -490,16 +491,16 @@
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.8px;
-  color: #4b5268;
+  color: var(--muted);
   text-transform: uppercase;
 }
 
 .socialInput {
   width: 100%;
-  background: #111827;
-  border: 1px solid #1e2537;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 12px;
   padding: 8px 12px;
   outline: none;
@@ -508,11 +509,11 @@
 }
 
 .socialInput:focus {
-  border-color: #00e5cc;
+  border-color: var(--accent);
 }
 
 .socialInput::placeholder {
-  color: #374151;
+  color: var(--muted);
 }
 
 /* ── Security ──────────────────────────────────────────────────── */
@@ -536,8 +537,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: #0d111e;
-  border: 1px solid #1e2537;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 16px 24px;
   flex-wrap: wrap;
@@ -545,14 +546,14 @@
 
 .syncNote {
   font-size: 12px;
-  color: #4b5268;
+  color: var(--muted);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .accentLink {
-  color: #00e5cc;
+  color: var(--accent);
   text-decoration: none;
   font-weight: 600;
 }

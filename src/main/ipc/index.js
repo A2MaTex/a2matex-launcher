@@ -1,6 +1,6 @@
 import { BrowserWindow, ipcMain, shell } from "electron";
-import { getDevices } from "../services/adb/adb.service";
 import { invokeRuntime } from "../services/runtime/main-runtime";
+import { runtimeSession } from "../services/runtime/runtime-session.mjs";
 
 ipcMain.on("window:minimize", (event) => {
   BrowserWindow.fromWebContents(event.sender)?.minimize();
@@ -32,8 +32,7 @@ ipcMain.handle("open-external", async (_event, url) => {
   await shell.openExternal(url);
 });
 
-ipcMain.handle("adb:get-devices", async () => {
-  return getDevices();
-});
+ipcMain.handle("runtime:get-devices", () => runtimeSession.getDevices());
+ipcMain.handle("runtime:refresh-devices", () => runtimeSession.refreshDevices());
 
 ipcMain.handle("runtime:run", invokeRuntime);

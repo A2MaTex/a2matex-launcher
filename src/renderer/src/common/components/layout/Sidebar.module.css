@@ -1,11 +1,9 @@
 /* ── Shell ── */
 .sidebar {
   width: 280px;
-  position: fixed;
-  bottom: 0;
-  top: 20px;
-  background: #080c17;
-  border-right: 1px solid #131929;
+  flex: none;
+  background: #08131b;
+  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -17,13 +15,21 @@
   width: 60px;
 }
 
+@media (max-width: 640px) {
+  .sidebar:not(.sidebarCollapsed) { width: min(var(--sidebar-w), 45vw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
+}
+
 /* ── Brand ── */
 .brand {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 18px 16px 16px;
-  border-bottom: 1px solid #131929;
+  border-bottom: 1px solid var(--border);
   gap: 8px;
   min-height: 64px;
 }
@@ -43,7 +49,7 @@
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: #4b5268;
+  color: var(--muted);
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -51,13 +57,13 @@
 .brandName {
   font-size: 17px;
   font-weight: 800;
-  color: #e2e8f0;
+  color: var(--text);
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
 .brandIcon {
-  color: #00e5cc;
+  color: var(--accent);
   opacity: 0.8;
   flex-shrink: 0;
 }
@@ -83,7 +89,7 @@
   padding: 9px 10px;
   border-radius: 8px;
   text-decoration: none;
-  color: #64748b;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   transition: background 0.15s, color 0.15s;
@@ -99,13 +105,13 @@
 }
 
 .navItem:hover {
-  background: #111827;
+  background: var(--surface-raised);
   color: #94a3b8;
 }
 
 .navItemActive {
-  background: #111827;
-  color: #e2e8f0;
+  background: var(--surface-raised);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -138,7 +144,7 @@
 
 .badgeLive {
   background: rgba(0, 229, 204, 0.12);
-  color: #00e5cc;
+  color: var(--accent);
   border: 1px solid rgba(0, 229, 204, 0.22);
 }
 
@@ -154,7 +160,7 @@
 /* ── Footer ── */
 .footer {
   padding: 12px 8px;
-  border-top: 1px solid #131929;
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -174,7 +180,7 @@
   background: transparent;
   border: none;
   border-radius: 8px;
-  color: #4b5268;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
@@ -190,7 +196,7 @@
 }
 
 .signOutBtn:hover {
-  background: #111827;
+  background: var(--surface-raised);
   color: #f87171;
 }
 
@@ -203,7 +209,7 @@
   background: transparent;
   border: none;
   border-radius: 8px;
-  color: #4b5268;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
@@ -219,6 +225,6 @@
 }
 
 .collapseBtn:hover {
-  background: #111827;
-  color: #e2e8f0;
+  background: var(--surface-raised);
+  color: var(--text);
 }

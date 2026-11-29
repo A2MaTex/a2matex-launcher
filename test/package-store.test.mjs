@@ -50,6 +50,19 @@ async function seed(store, auth) {
   return record;
 }
 
+test("run validation can inspect one synchronized package and detect changed bytes", async (t) => {
+  const { productId, dir, createStore } = await fixture(t, async () => new Response("original"));
+  const store = createStore();
+  const record = await install(store, authorization(productId, "original"));
+  assert.equal((await store.inspectInstalled(productId)).syncPending, true);
+  await store.acknowledge(record);
+  assert.deepEqual(await store.inspectInstalled(productId), {
+    productId, status: "valid", record, syncPending: false,
+  });
+  await writeFile(path.join(dir, "package.a2m"), "modified");
+  assert.equal((await store.inspectInstalled(productId)).status, "corrupt");
+});
+
 test("install and rollback update use one stable package path", async (t) => {
   let bytes = "original";
   const { productId, dir, createStore } = await fixture(t, async (url, options) => {
