@@ -110,7 +110,10 @@ test("failed downloads preserve the prior package and committed record", async (
     [async () => new Response("bad!"), /SHA-256/],
     [async () => new Response("few"), /size/],
     [async () => new Response(null, { status: 403 }), /fresh link/],
-    [async () => new Response(null, { status: 302, headers: { location: "https://untrusted.example/" } }), /origin/],
+    [async () => new Response(null, {
+      status: 302,
+      headers: { location: "https://untrusted.example/package.a2m?signature=fixture" },
+    }), { message: "Package storage origin is not configured for this Launcher: https://untrusted.example" }],
     [async () => new Response(new ReadableStream({
       pull() { throw Object.assign(new Error("simulated stream failure"), { code: "ENOSPC" }); },
     })), /enough free space/],

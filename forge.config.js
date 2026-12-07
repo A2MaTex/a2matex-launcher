@@ -5,6 +5,7 @@ module.exports = {
   packagerConfig: {
     asar: true,
     icon: "./assets/icon",
+    extraResource: ["./.runtime-bundle/runtime", "./resources/adb"],
   },
   rebuildConfig: {},
   makers: [

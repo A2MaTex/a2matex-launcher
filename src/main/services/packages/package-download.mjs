@@ -19,8 +19,9 @@ export async function downloadPackage({ authorization, file, origins, signal, fe
   
   let response;
   for (let redirects = 0; redirects <= 5; redirects++) {
-    if (!url || !origins.has(url.origin)) {
-      throw new Error("The package storage origin is not configured for this Launcher.");
+    if (!url) throw new Error("Package storage returned an invalid HTTPS URL.");
+    if (!origins.has(url.origin)) {
+      throw new Error(`Package storage origin is not configured for this Launcher: ${url.origin}`);
     }
     if (Date.parse(authorization.expiresAt) <= Date.now()) {
       throw new Error("The download authorization expired. Try again for a fresh link.");

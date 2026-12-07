@@ -19,23 +19,34 @@ async function connectionFile() {
   return path.join(config, "a2matex", "runtime", "runtime-connection.json");
 }
 
-export function createRuntimeSession() {
+async function standaloneConnection() {
+  try {
+    return JSON.parse(await readFile(await connectionFile(), "utf8"));
+  } catch {
+    throw new Error("Start the local Runtime to inspect installed packages and read Android devices.");
+  }
+}
+
+export function createRuntimeSession({ readConnection = standaloneConnection } = {}) {
   let session;
 
+  async function readSession() {
+    const { apiBaseUrl, sessionToken } = await readConnection();
+    const url = new URL(apiBaseUrl);
+    const loopback = /^127\.(\d+\.){2}\d+$/.test(url.hostname) || url.hostname === "[::1]";
+    if (url.protocol !== "http:" || !loopback ||
+        url.pathname !== "/api/v1" || url.username || url.password || url.search || url.hash ||
+        !/^[A-Za-z0-9_-]{43}$/.test(sessionToken ?? "")) {
+      throw new Error("Invalid Runtime connection information.");
+    }
+    return { apiBaseUrl: url.href, sessionToken };
+  }
+
   function getSession() {
-    session ??= (async () => {
-      const { apiBaseUrl, sessionToken } = JSON.parse(await readFile(await connectionFile(), "utf8"));
-      const url = new URL(apiBaseUrl);
-      const loopback = /^127\.(\d+\.){2}\d+$/.test(url.hostname) || url.hostname === "[::1]";
-      if (url.protocol !== "http:" || !loopback ||
-          url.pathname !== "/api/v1" || url.username || url.password || url.search || url.hash ||
-          !/^[A-Za-z0-9_-]{43}$/.test(sessionToken ?? "")) {
-        throw new Error("Invalid Runtime connection file.");
-      }
-      return { apiBaseUrl: url.href, sessionToken };
-    })().catch(() => {
+    if (readConnection !== standaloneConnection) return readSession();
+    session ??= readSession().catch(error => {
       session = undefined;
-      throw new Error("Start the local Runtime to inspect installed packages and read Android devices.");
+      throw error;
     });
     return session;
   }
@@ -145,4 +156,8 @@ export function createRuntimeSession() {
   };
 }
 
-export const runtimeSession = createRuntimeSession();
+export let runtimeSession = createRuntimeSession();
+
+export function useManagedRuntimeConnection(readConnection) {
+  runtimeSession = createRuntimeSession({ readConnection });
+}

@@ -7,7 +7,7 @@
   "private": true,
   "scripts": {
     "build": "vite build --config vite.renderer.config.mjs",
-    "dist": "electron-forge package && electron-builder --prepackaged \"out/a2matex-launcher-win32-x64\" --win nsis",
+    "dist": "node scripts/stage-runtime.mjs && electron-forge package --platform=win32 --arch=x64 && electron-builder --prepackaged \"out/a2matex-launcher-win32-x64\" --win nsis --publish never",
     "start": "electron-forge start",
     "package": "electron-forge package",
     "make": "electron-forge make",

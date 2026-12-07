@@ -106,6 +106,28 @@ Open **Run Tool**, choose devices, enter inputs, and press **Run**. The
 Product Library shows the admitted run. Use **Refresh run status** to read
 its latest status.
 
+## Windows x64 installer with bundled Runtime
+
+Place the versioned Runtime agent at `resources/runtime/bin/a2matex-runtime.exe`.
+Set `A2MATEX_RUNTIME_BINARY` to use a binary from another path.
+Keep the Windows ADB executable and its DLLs in `resources/adb`. The build
+machine needs Go to compile the small Windows Runtime host. Configure the
+release Backend URL and package storage origins with `VITE_API_BASE_URL` and
+`VITE_PACKAGE_STORAGE_ORIGINS`.
+
+```powershell
+$env:VITE_ENABLE_PRODUCT_RUN = 'true'
+$env:A2MATEX_RUNTIME_KEY_ID = '<signing kid of the target Backend>'
+$env:A2MATEX_RUNTIME_PUBLIC_KEY_FILE = 'C:\path\to\backend.public.pem'
+npm run dist
+```
+
+The installer is written to `release/`. In an installed Windows Launcher,
+the first Runtime request starts the bundled process and receives a local
+session over a private pipe. Launcher shuts down its Runtime on exit.
+Development with `npm start` uses the separately started Runtime and its
+connection file.
+
 ## Project Structure
 
 The project follows an Electron architecture with separate main-process and renderer-process code.

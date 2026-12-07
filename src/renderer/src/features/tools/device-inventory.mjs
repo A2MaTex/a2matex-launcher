@@ -7,8 +7,10 @@ export const useDeviceInventory = create((set, get) => {
     try {
       const devices = await read();
       set({ devices });
-    } catch {
-      set({ deviceError: "Could not read the device list. Try refreshing." });
+    } catch (error) {
+      const runtimeInUse = "Runtime is already in use. Close the other Runtime and try again.";
+      set({ deviceError: error?.message?.includes(runtimeInUse)
+        ? runtimeInUse : "Could not read the device list. Try refreshing." });
     } finally {
       set({ scanning: false });
     }

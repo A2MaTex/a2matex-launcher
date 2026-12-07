@@ -2,6 +2,8 @@ import { app, BrowserWindow } from "electron";
 import path from "node:path";
 import started from "electron-squirrel-startup";
 import { registerPackageHandlers } from "./ipc/packages.js";
+import { createManagedRuntime } from "./services/runtime/managed-runtime.mjs";
+import { useManagedRuntimeConnection } from "./services/runtime/runtime-session.mjs";
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started || !app.requestSingleInstanceLock()) {
@@ -14,6 +16,22 @@ if (started || !app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    if (app.isPackaged && process.platform === "win32") {
+      const runtime = createManagedRuntime({
+        resources: process.resourcesPath,
+        stateDirectory: app.getPath("userData"),
+      });
+      useManagedRuntimeConnection(runtime.connection);
+      let stopped = false;
+      app.on("before-quit", event => {
+        if (stopped) return;
+        event.preventDefault();
+        void runtime.stop().finally(() => {
+          stopped = true;
+          app.quit();
+        });
+      });
+    }
     registerPackageHandlers();
     createWindow();
     app.on("activate", () => {

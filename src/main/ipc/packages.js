@@ -14,6 +14,7 @@ export function registerPackageHandlers() {
   let configurationError;
   try {
     origins = storageOrigins(config);
+    if (origins.size === 0) throw new Error("This Launcher has no configured package storage origins.");
   } catch (error) {
     configurationError = error;
   }
