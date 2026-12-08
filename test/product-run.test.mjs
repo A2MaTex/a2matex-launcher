@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { getProductAuthorizationError } from "../src/main/services/runtime/product-run-backend.mjs";
 import { samePackageIdentity } from "../src/shared/package-contract.mjs";
 import { isProductRunIntent } from "../src/shared/product-run-contract.mjs";
+import { canControlProductRun, pendingProductRunAction } from "../src/renderer/src/features/tools/product-run-controls.mjs";
 import {
   readInputFields,
   validateDeviceInputs,
@@ -28,6 +29,34 @@ const identity = {
   version: "1.0.0",
   packageHash: "a".repeat(64),
 };
+
+test("monitor enables controls for a confirmed run and keeps Cancel available after expiry", () => {
+  const running = { runGroup: { status: "RUNNING" }, authorization: { state: "ACTIVE" } };
+  const paused = { ...running, runGroup: { status: "PAUSED" } };
+  const expired = { ...paused, authorization: { state: "EXPIRED" } };
+  assert.equal(canControlProductRun(null, "CANCEL"), false);
+  assert.equal(canControlProductRun(running, "PAUSE"), true);
+  assert.equal(canControlProductRun(running, "RESUME"), false);
+  assert.equal(canControlProductRun(paused, "RESUME"), true);
+  assert.equal(canControlProductRun(expired, "PAUSE"), false);
+  assert.equal(canControlProductRun(expired, "RESUME"), false);
+  assert.equal(canControlProductRun(expired, "CANCEL"), true);
+  assert.equal(canControlProductRun({ ...running, runGroup: { status: "CANCELLED" } }, "CANCEL"), false);
+});
+
+test("monitor guards duplicate controls and offers a retry for only the uncertain command", () => {
+  const snapshot = { runGroup: { status: "RUNNING" }, authorization: { state: "RENEWAL_REQUIRED" } };
+  const run = { runGroupId: identity.productId, pendingAction: { action: "PAUSE", state: "UNCERTAIN" } };
+  const requesting = pendingProductRunAction(run, { runGroupId: run.runGroupId, action: "PAUSE" });
+  assert.equal(canControlProductRun(snapshot, "PAUSE", requesting), false);
+  assert.equal(canControlProductRun(snapshot, "RESUME", requesting), false);
+  assert.equal(canControlProductRun(snapshot, "CANCEL", requesting), true);
+  const uncertain = pendingProductRunAction(run, { runGroupId: identity.releaseId, action: "CANCEL" });
+  assert.equal(canControlProductRun(snapshot, "PAUSE", uncertain), true);
+  assert.equal(canControlProductRun(snapshot, "RESUME", uncertain), false);
+  assert.equal(canControlProductRun(snapshot, "CANCEL", uncertain), true);
+  assert.equal(canControlProductRun(snapshot, "CANCEL", { action: "CANCEL", state: "PENDING" }), false);
+});
 
 test("authorization failures expose only safe Backend diagnostics", () => {
   const traceId = "ab".repeat(16);

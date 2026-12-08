@@ -1,5 +1,6 @@
 import axios from "axios";
 import { auth } from "./token";
+import { customerSessionReady, syncCustomerSession, useAuthStore } from "../features/auth/store/authStore.js";
 import { DEFAULT_BACKEND_BASE_URL } from "../../../shared/backend-config.mjs";
 
 const baseURL =
@@ -15,12 +16,17 @@ const axiosInstance = axios.create({
 
 // Automatically attach Bearer Token to every request
 axiosInstance.interceptors.request.use(
-  (config) => {
-    const token = auth.getToken();    
+  async (config) => {
+    if (!config.skipCustomerRefresh) await customerSessionReady();
+    const { credentialEpoch } = useAuthStore.getState();
+    if (config.customerRetry && config.credentialEpoch !== credentialEpoch) throw new axios.CanceledError();
+    const token = config.customerToken ?? auth.getToken();
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    config.sentCustomerToken = token;
+    config.credentialEpoch = credentialEpoch;
 
     return config;
   },
@@ -30,10 +36,18 @@ axiosInstance.interceptors.request.use(
 // Centralized response error handling
 axiosInstance.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Handle unauthorized responses here if needed.
-      // Example: clear expired access token or trigger logout.
+  async (error) => {
+    const config = error.config;
+    if (error.response?.status === 401 && config?.sentCustomerToken &&
+        !config.skipCustomerRefresh && !config.customerRetry &&
+        config.credentialEpoch === useAuthStore.getState().credentialEpoch) {
+      const token = auth.getToken();
+      if (token === config.sentCustomerToken) await syncCustomerSession(true);
+      const updated = auth.getToken();
+      if (updated && updated !== config.sentCustomerToken &&
+          config.credentialEpoch === useAuthStore.getState().credentialEpoch) {
+        return axiosInstance({ ...config, customerToken: updated, customerRetry: true });
+      }
     }
 
     return Promise.reject(error);

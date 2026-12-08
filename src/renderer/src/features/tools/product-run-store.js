@@ -1,9 +1,10 @@
 import { create } from "zustand";
-import { useAuthStore } from "@features/auth/store/authStore.js";
+import { customerSessionReady, syncCustomerSession, useAuthStore } from "@features/auth/store/authStore.js";
 import { samePackageIdentity } from "../../../../shared/package-contract.mjs";
 import { useDeviceInventory } from "./device-inventory.mjs";
 import { canUseProduct, packageAction } from "./product-library.mjs";
 import { useProductLibrary } from "./product-library-store.js";
+import { canControlProductRun, pendingProductRunAction } from "./product-run-controls.mjs";
 
 function verifySelection(intent) {
   const { productId } = intent.package;
@@ -21,79 +22,165 @@ function verifySelection(intent) {
   return null;
 }
 
-export const useProductRunStore = create((set, get) => ({
-  pending: null,
-  current: null,
-  reading: false,
-  readError: false,
+export const useProductRunStore = create((set, get) => {
+  let connection;
 
-  async start(intent, customerAccessToken) {
-    if (get().pending) return { ok: false, error: { code: "RUNTIME_BUSY" } };
-    if (useAuthStore.getState().accessToken !== customerAccessToken) {
-      return { ok: false, error: { code: "INTENT_CHANGED" } };
-    }
-    const rejected = verifySelection(intent);
-    if (rejected) return { ok: false, error: { code: rejected } };
-    const operation = { id: crypto.randomUUID(), intent, customerAccessToken, rejection: null };
-    set({ pending: operation });
-    try {
-      const result = await window.a2matexRuntime.startProductRun(intent, customerAccessToken, operation.id);
-      if (useAuthStore.getState().accessToken !== customerAccessToken) {
+  function applyView(viewId, view) {
+    if (!connection || connection.id !== viewId || connection.token !== useAuthStore.getState().accessToken ||
+        view.revision <= get().revision) return;
+    const previous = get().current;
+    const next = view.current;
+    const stateChanged = previous?.runGroupId !== next?.runGroupId ||
+      previous?.snapshot?.runGroup.status !== next?.snapshot?.runGroup.status ||
+      previous?.snapshot?.authorization.state !== next?.snapshot?.authorization.state ||
+      (previous?.pendingAction && !next?.pendingAction);
+    set({ revision: view.revision, current: next, ...(stateChanged ? { actionError: null } : {}) });
+  }
+
+  function connectAccount(token, preserveRun = false) {
+    if (connection && connection.token === token) return connection.ready;
+    const binding = { id: crypto.randomUUID(), token };
+    connection = binding;
+    set({ ...(preserveRun ? {} : { current: null }), revision: -1, reading: false, readError: false,
+      actionRequest: null, actionError: null });
+    binding.ready = (async () => {
+      let result;
+      try {
+        await syncCustomerSession();
+        if (connection !== binding || useAuthStore.getState().accessToken !== token) {
+          return { ok: false, error: { code: "INTENT_CHANGED" } };
+        }
+        result = await window.a2matexRuntime.attachProductRunView(token, binding.id);
+      } catch {
+        result = { ok: false, error: { code: "RUNTIME_UNAVAILABLE" } };
+      }
+      if (connection !== binding || useAuthStore.getState().accessToken !== token) {
         return { ok: false, error: { code: "INTENT_CHANGED" } };
       }
-      if (result.ok || result.error.code === "START_UNCERTAIN") {
-        set({ current: {
-          runGroupId: result.ok ? result.snapshot.runGroup.id : result.error.runGroupId,
-          productId: intent.package.productId,
-          snapshot: result.snapshot ?? null,
-          customerAccessToken,
-        }, readError: false });
-      }
-      if (result.error?.code === "INTENT_CHANGED" && operation.rejection) {
-        return { ok: false, error: { code: operation.rejection } };
+      if (result.ok) applyView(binding.id, result.view);
+      else {
+        connection = undefined;
+        set({ current: null });
       }
       return result;
-    } finally {
-      set({ pending: null });
-    }
-  },
+    })();
+    return binding.ready;
+  }
 
-  async refresh() {
-    const { current, reading } = get();
-    const { accessToken } = useAuthStore.getState();
-    if (!current || current.customerAccessToken !== accessToken || reading) return;
-    set({ reading: true, readError: false });
-    try {
-      const result = await window.a2matexRuntime.readProductRun(current.runGroupId, accessToken);
-      if (get().current !== current) return;
-      if (result.ok) set({ current: { ...current, snapshot: result.snapshot } });
-      else set({ readError: true });
-    } catch {
-      if (get().current === current) set({ readError: true });
-    } finally {
-      set({ reading: false });
-    }
-  },
+  return {
+    pending: null,
+    current: null,
+    revision: -1,
+    reading: false,
+    readError: false,
+    actionRequest: null,
+    actionError: null,
 
-  connect() {
-    const bridge = window.a2matexRuntime;
-    const offConfirmation = bridge.onProductRunConfirmation((id) => {
-      const operation = get().pending;
-      if (operation?.id !== id) return;
+    async start(intent, customerAccessToken) {
+      if (get().pending) return { ok: false, error: { code: "RUNTIME_BUSY" } };
+      if (!customerAccessToken || useAuthStore.getState().accessToken !== customerAccessToken) {
+        return { ok: false, error: { code: "INTENT_CHANGED" } };
+      }
+      const rejected = verifySelection(intent);
+      if (rejected) return { ok: false, error: { code: rejected } };
+      const operation = { id: crypto.randomUUID(), intent, customerAccessToken, rejection: null };
+      set({ pending: operation });
+      try {
+        const attached = await connectAccount(customerAccessToken);
+        if (!attached.ok) return attached;
+        if (get().pending !== operation) return { ok: false, error: { code: "INTENT_CHANGED" } };
+        const result = await window.a2matexRuntime.startProductRun(intent, customerAccessToken, operation.id);
+        if (useAuthStore.getState().accessToken !== customerAccessToken) {
+          return { ok: false, error: { code: "INTENT_CHANGED" } };
+        }
+        if (result.error?.code === "INTENT_CHANGED" && operation.rejection) {
+          return { ok: false, error: { code: operation.rejection } };
+        }
+        return result;
+      } finally {
+        if (get().pending === operation) set({ pending: null });
+      }
+    },
+
+    async refresh() {
+      const { current, reading } = get();
       const { accessToken } = useAuthStore.getState();
-      operation.rejection = accessToken === operation.customerAccessToken
-        ? verifySelection(operation.intent) : "INTENT_CHANGED";
-      bridge.confirmProductRun(id, operation.rejection ? null : accessToken);
-    });
-    const offAuth = useAuthStore.subscribe((next, previous) => {
-      if (next.accessToken === previous.accessToken) return;
-      const operation = get().pending;
-      if (operation) bridge.cancelProductRun(operation.id);
-      set({ current: null, readError: false });
-    });
-    return () => {
-      offConfirmation();
-      offAuth();
-    };
-  },
-}));
+      const binding = connection;
+      if (!current || !binding || binding.token !== accessToken || reading) return;
+      set({ reading: true, readError: false });
+      try {
+        const result = await window.a2matexRuntime.readProductRun(current.runGroupId, accessToken);
+        if (connection === binding && get().current?.runGroupId === current.runGroupId && !result.ok) set({ readError: true });
+      } catch {
+        if (connection === binding && get().current?.runGroupId === current.runGroupId) set({ readError: true });
+      } finally {
+        if (connection === binding) set({ reading: false });
+      }
+    },
+
+    async act(runGroupId, action) {
+      const { current, actionRequest } = get();
+      const binding = connection;
+      const { accessToken } = useAuthStore.getState();
+      if (!binding || binding.token !== accessToken || current?.runGroupId !== runGroupId ||
+          !canControlProductRun(current?.snapshot, action, pendingProductRunAction(current, actionRequest))) return;
+
+      const request = { runGroupId, action };
+      set({ actionRequest: request, actionError: null });
+      try {
+        let result;
+        try {
+          result = await window.a2matexRuntime.actOnProductRun(runGroupId, action, accessToken);
+        } catch {
+          result = { ok: false, error: { code: "RUNTIME_UNAVAILABLE" } };
+        }
+        if (connection !== binding || get().actionRequest !== request || get().current?.runGroupId !== runGroupId) return;
+        const code = result.error?.code;
+        // Main publishes uncertain and settled states through the revisioned view.
+        if (!result.ok && code !== "ACTION_UNCERTAIN" && code !== "ACTION_SUPERSEDED" && code !== "INTENT_CHANGED") {
+          set({ actionError: { runGroupId, code } });
+        }
+      } finally {
+        if (get().actionRequest === request) set({ actionRequest: null });
+      }
+    },
+
+    connect() {
+      const bridge = window.a2matexRuntime;
+      const offView = bridge.onProductRunView(applyView);
+      const offConfirmation = bridge.onProductRunConfirmation((id) => {
+        const operation = get().pending;
+        if (operation?.id !== id) return;
+        const { accessToken } = useAuthStore.getState();
+        operation.rejection = accessToken === operation.customerAccessToken
+          ? verifySelection(operation.intent) : "INTENT_CHANGED";
+        bridge.confirmProductRun(id, operation.rejection ? null : accessToken);
+      });
+      async function loadView(token, preserveRun = false) {
+        await customerSessionReady();
+        if (useAuthStore.getState().accessToken !== token) return;
+        if (!token) return;
+        void connectAccount(token, preserveRun).then(result => {
+          if (result.ok && connection?.token === token) void get().refresh();
+        });
+      }
+      const offAuth = useAuthStore.subscribe((next, previous) => {
+        if (next.accessToken === previous.accessToken) return;
+        const operation = get().pending;
+        if (operation) bridge.cancelProductRun(operation.id);
+        connection = undefined;
+        const rotation = next.credentialEpoch === previous.credentialEpoch;
+        set({ pending: null, ...(rotation ? {} : { current: null }), revision: -1, reading: false, readError: false,
+          actionRequest: null, actionError: null });
+        if (next.accessToken) void loadView(next.accessToken, rotation);
+      });
+      void loadView(useAuthStore.getState().accessToken);
+      return () => {
+        connection = undefined;
+        offView();
+        offConfirmation();
+        offAuth();
+      };
+    },
+  };
+});

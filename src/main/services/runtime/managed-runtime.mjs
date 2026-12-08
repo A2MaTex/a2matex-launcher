@@ -8,7 +8,9 @@ const shutdownTimeoutMs = 12_000;
 export function createManagedRuntime({ resources, stateDirectory }) {
   const runtimeDirectory = path.join(resources, "runtime");
   let current;
+  let generation = 0;
   let closing = false;
+  let resetting;
 
   async function start(instance) {
     const { keyId } = JSON.parse(await readFile(path.join(runtimeDirectory, "release.json"), "utf8"));
@@ -25,7 +27,7 @@ export function createManagedRuntime({ resources, stateDirectory }) {
     };
     await mkdir(stateDirectory, { recursive: true });
     await writeFile(configPath, JSON.stringify(config), "utf8");
-    if (closing) throw new Error("Launcher is shutting down.");
+    if (closing || instance.controller.signal.aborted) throw new Error("Bundled Runtime startup cancelled.");
 
     const child = spawn(path.join(runtimeDirectory, "runtime-host.exe"), [
       path.join(runtimeDirectory, "a2matex-runtime.exe"),
@@ -38,6 +40,7 @@ export function createManagedRuntime({ resources, stateDirectory }) {
     instance.exited = new Promise(resolve => {
       child.once("close", () => {
         if (current === instance) current = undefined;
+        instance.controller.abort();
         resolve();
       });
     });
@@ -60,7 +63,8 @@ export function createManagedRuntime({ resources, stateDirectory }) {
         clearTimeout(timer);
         child.stdout.off("data", receive);
         try {
-          resolve(JSON.parse(output.trim()));
+          const { apiBaseUrl, sessionToken } = JSON.parse(output.trim());
+          resolve({ apiBaseUrl, sessionToken, generation: instance.generation, closed: instance.controller.signal });
         } catch {
           reject(new Error("Invalid bundled Runtime readiness response."));
           void stopProcess(instance);
@@ -94,23 +98,39 @@ export function createManagedRuntime({ resources, stateDirectory }) {
     return instance.stopping;
   }
 
+  function reset() {
+    if (resetting) return resetting;
+    if (!current) return Promise.resolve();
+    const instance = current;
+    instance.controller.abort();
+    resetting = stopProcess(instance).then(() => instance.ready.catch(() => {})).finally(() => {
+      if (current === instance) current = undefined;
+      resetting = undefined;
+    });
+    return resetting;
+  }
+
+  function connection() {
+    if (closing) return Promise.reject(new Error("Launcher is shutting down."));
+    if (resetting) return resetting.then(connection);
+    if (!current) {
+      const instance = { generation: ++generation, controller: new AbortController() };
+      current = instance;
+      instance.ready = start(instance).catch(async error => {
+        await stopProcess(instance);
+        if (current === instance) current = undefined;
+        throw error;
+      });
+    }
+    return current.ready;
+  }
+
   return {
-    connection() {
-      if (closing) return Promise.reject(new Error("Launcher is shutting down."));
-      if (!current) {
-        const instance = {};
-        current = instance;
-        instance.ready = start(instance).catch(async error => {
-          await stopProcess(instance);
-          if (current === instance) current = undefined;
-          throw error;
-        });
-      }
-      return current.ready;
-    },
+    connection,
+    reset,
     async stop() {
       closing = true;
-      await stopProcess(current);
+      await reset();
     },
   };
 }

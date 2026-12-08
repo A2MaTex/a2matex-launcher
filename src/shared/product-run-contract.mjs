@@ -2,6 +2,10 @@ import { hasFields, isPackageIdentity } from "./package-contract.mjs";
 
 const activeRunStatuses = new Set(["QUEUED", "RUNNING", "PAUSED"]);
 
+export function isProductRunAction(action) {
+  return action === "PAUSE" || action === "RESUME" || action === "CANCEL";
+}
+
 export function isActiveProductRun(snapshot) {
   return activeRunStatuses.has(snapshot?.runGroup?.status);
 }

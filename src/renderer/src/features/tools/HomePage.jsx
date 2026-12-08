@@ -5,6 +5,7 @@ import { useAuthStore } from "@features/auth/store/authStore.js";
 import { samePackageIdentity } from "../../../../shared/package-contract.mjs";
 import { isActiveProductRun } from "../../../../shared/product-run-contract.mjs";
 import ParameterInput from "./components/home/ParameterInput";
+import ProductRunMonitor from "./components/home/ProductRunMonitor";
 import ToolCard from "./components/home/ToolCard";
 import { canUseProduct, packageAction } from "./product-library.mjs";
 import { useProductLibrary } from "./product-library-store.js";
@@ -22,8 +23,7 @@ const productRunEnabled = import.meta.env.VITE_ENABLE_PRODUCT_RUN === "true";
 const HomePage = () => {
   const { items, local, progress, messages, loading, error, refresh, install, cancel, retrySync, isBlocked, ownsProgress } = useProductLibrary();
   const accessToken = useAuthStore((state) => state.accessToken);
-  const { pending: pendingRun, current, reading: readingRun, readError, start, refresh: refreshRun } = useProductRunStore();
-  const displayedRun = current?.customerAccessToken === accessToken ? current : null;
+  const { pending: pendingRun, current: displayedRun, start } = useProductRunStore();
   const runBlocksStart = Boolean(displayedRun && (!displayedRun.snapshot || isActiveProductRun(displayedRun.snapshot)));
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
@@ -123,26 +123,7 @@ const HomePage = () => {
         </button>
       </div>
 
-      {displayedRun && (
-        <section className={styles.runStatus} aria-label="Product run">
-          <div className={styles.runStatusHeader}>
-            <strong>Product run</strong>
-            <button type="button" className={styles.openBtn} onClick={refreshRun} disabled={readingRun}>
-              <FiRefreshCw size={14} /> {readingRun ? "Checking…" : "Refresh run status"}
-            </button>
-          </div>
-          <p role="status">
-            {displayedRun.snapshot?.runGroup.status ?? "Start is awaiting confirmation from Runtime."}
-          </p>
-          {readError && <p role="alert">Could not confirm the run status. Try refreshing.</p>}
-          {displayedRun.snapshot && (
-            <ul>
-              {displayedRun.snapshot.deviceExecutions.map(({ id, adbSerial, status }) =>
-                <li key={id}>{adbSerial} · {status}</li>)}
-            </ul>
-          )}
-        </section>
-      )}
+      {displayedRun && <ProductRunMonitor key={displayedRun.runGroupId} run={displayedRun} />}
 
       {items.length > 0 && (
         <div className={styles.toolbar}>

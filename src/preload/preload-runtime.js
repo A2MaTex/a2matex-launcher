@@ -8,6 +8,14 @@ contextBridge.exposeInMainWorld('a2matexRuntime', {
   confirmProductRun: (intentId, customerAccessToken) =>
     ipcRenderer.send('product-run:confirm-start', intentId, customerAccessToken),
   cancelProductRun: (intentId) => ipcRenderer.send('product-run:cancel-intent', intentId),
+  attachProductRunView: (customerAccessToken, viewId) =>
+    ipcRenderer.invoke('product-run:attach-view', customerAccessToken, viewId),
+  clearProductRunSession: () => ipcRenderer.send('product-run:clear-session'),
+  onProductRunView: (callback) => {
+    const listener = (_event, viewId, view) => callback(viewId, view);
+    ipcRenderer.on('product-run:view', listener);
+    return () => ipcRenderer.removeListener('product-run:view', listener);
+  },
   onProductRunConfirmation: (callback) => {
     const listener = (_event, id) => callback(id);
     ipcRenderer.on('product-run:confirm-start', listener);
@@ -15,6 +23,8 @@ contextBridge.exposeInMainWorld('a2matexRuntime', {
   },
   readProductRun: (runGroupId, customerAccessToken) =>
     ipcRenderer.invoke('product-run:read', runGroupId, customerAccessToken),
+  actOnProductRun: (runGroupId, action, customerAccessToken) =>
+    ipcRenderer.invoke('product-run:action', runGroupId, action, customerAccessToken),
   run: (request) => ipcRenderer.invoke('runtime:run', request),
   onEvent: (callback) => {
     if (typeof callback !== 'function') return () => {};

@@ -13,7 +13,7 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "echo \"No linting configured\"",
-    "test": "node --test test/package-store.test.mjs test/runtime-devices.test.mjs test/product-run.test.mjs"
+    "test": "node --test test/package-store.test.mjs test/runtime-devices.test.mjs test/product-run.test.mjs test/product-event-stream.test.mjs"
   },
   "build": {
     "appId": "com.a2matex.launcher",

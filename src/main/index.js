@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from "electron";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import started from "electron-squirrel-startup";
 import { registerPackageHandlers } from "./ipc/packages.js";
 import { createManagedRuntime } from "./services/runtime/managed-runtime.mjs";
@@ -16,12 +17,14 @@ if (started || !app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    let stopOwnedRuntime;
     if (app.isPackaged && process.platform === "win32") {
       const runtime = createManagedRuntime({
         resources: process.resourcesPath,
         stateDirectory: app.getPath("userData"),
       });
       useManagedRuntimeConnection(runtime.connection);
+      stopOwnedRuntime = runtime.reset;
       let stopped = false;
       app.on("before-quit", event => {
         if (stopped) return;
@@ -32,15 +35,15 @@ if (started || !app.requestSingleInstanceLock()) {
         });
       });
     }
-    registerPackageHandlers();
-    createWindow();
+    const bindProductWindow = registerPackageHandlers({ stopOwnedRuntime });
+    createWindow(bindProductWindow);
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) createWindow(bindProductWindow);
     });
   });
 }
 
-const createWindow = () => {
+const createWindow = (bindProductWindow) => {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -56,13 +59,10 @@ const createWindow = () => {
   });
 
   // and load the index.html of the app.
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    mainWindow.loadFile(
-      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
-    );
-  }
+  const url = MAIN_WINDOW_VITE_DEV_SERVER_URL ||
+    pathToFileURL(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`)).href;
+  bindProductWindow(mainWindow.webContents, url);
+  mainWindow.loadURL(url);
 
   // Open DevTools only during development.
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
