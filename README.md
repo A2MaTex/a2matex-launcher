@@ -128,6 +128,10 @@ session over a private pipe. Launcher shuts down its Runtime on exit.
 Development with `npm start` uses the separately started Runtime and its
 connection file.
 
+The installed Launcher starts Runtime on the first Runtime request and stops
+it on exit. To verify the release, open **Run Tool** and run an entitled product
+with a device visible in `adb devices`.
+
 ## Project Structure
 
 The project follows an Electron architecture with separate main-process and renderer-process code.

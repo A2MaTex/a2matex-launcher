@@ -145,6 +145,7 @@ export function createRuntimeSession({ readConnection = standaloneConnection, pr
       },
       body: JSON.stringify({ packageRef, launcherVersion }),
     });
+    
     if (!response.ok) {
       if (data?.error?.code === "RUNTIME_INCOMPATIBLE") {
         throw new Error("This package requires a compatible Runtime and Launcher version.");
@@ -153,6 +154,13 @@ export function createRuntimeSession({ readConnection = standaloneConnection, pr
     }
     if (!data?.package || data.inputSchema?.type !== "object") {
       throw new Error("Runtime returned invalid package schema data.");
+    }
+    if (!Object.hasOwn(data, "requiredCapabilities")) {
+      throw new Error("Update Runtime to check the permissions this tool requires.");
+    }
+    if (!Array.isArray(data.requiredCapabilities) || !data.requiredCapabilities.every((capability) =>
+      typeof capability === "string" && capability.length <= 255 && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(capability))) {
+      throw new Error("Runtime returned invalid tool permissions.");
     }
     return data;
   }

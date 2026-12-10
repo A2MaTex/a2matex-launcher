@@ -41,7 +41,7 @@ test("device requests share Runtime auth with schema inspection and send no body
   const nextToken = "b".repeat(43);
   await writeConnection(initialToken);
 
-  const schema = { package: {}, inputSchema: { type: "object" } };
+  const schema = { package: {}, inputSchema: { type: "object" }, requiredCapabilities: ["android.device.control"] };
   const requests = t.mock.method(globalThis, "fetch", async (url, options) => {
     if (url.endsWith("/input-schema")) return Response.json(schema);
     if (options.method === "POST" && options.headers.Authorization === "Bearer " + initialToken) {
@@ -76,6 +76,19 @@ test("device requests share Runtime auth with schema inspection and send no body
     [apiBaseUrl + "/devices/refresh", "POST", { Authorization: "Bearer " + initialToken }],
     [apiBaseUrl + "/devices/refresh", "POST", { Authorization: "Bearer " + nextToken }],
   ]);
+});
+
+test("package inspection distinguishes no required permissions from an older Runtime", async (t) => {
+  await (await useConnectionFile(t))("a".repeat(43));
+  const schema = { package: {}, inputSchema: { type: "object" } };
+  const response = t.mock.method(globalThis, "fetch", async () => Response.json(schema));
+  const runtime = createRuntimeSession();
+  const inspect = () => runtime.inspectPackage("package root", "product/package.a2m", "1.0.0");
+  await assert.rejects(inspect, /Update Runtime/);
+  response.mock.mockImplementation(async () => Response.json({ ...schema, requiredCapabilities: [] }));
+  assert.deepEqual((await inspect()).requiredCapabilities, []);
+  response.mock.mockImplementation(async () => Response.json({ ...schema, requiredCapabilities: null }));
+  await assert.rejects(inspect, /invalid tool permissions/);
 });
 
 test("a device refresh is sent once when its response is lost", async (t) => {

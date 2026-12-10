@@ -66,7 +66,12 @@ const runErrors = {
   PRODUCT_RUN_DISABLED: "Product execution is disabled in this build.",
 };
 
-export default function ParameterInput({ tool, inputSchema, inspectionError, initialDevices = [], executionEnabled, onClose, onRun }) {
+const permissionLabels = new Map([
+  ["android.device.control", "control the selected Android devices"],
+  ["android.screen.capture", "capture screenshots on the selected Android devices"],
+]);
+
+export default function ParameterInput({ tool, inputSchema, requiredCapabilities, inspectionError, initialDevices = [], executionEnabled, onClose, onRun }) {
   const { devices: inventory, scanning: loading, deviceError, load, refresh } = useDeviceInventory();
   const scanning = loading || (inventory === null && !deviceError);
   const [selectedDevices, setSelectedDevices] = useState(() => new Set(initialDevices.map(({ adbSerial }) => adbSerial)));
@@ -74,6 +79,7 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
     Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, typeof value === "number" ? String(value) : value])),
   ])));
   const [submitted, setSubmitted] = useState(false);
+  const [accessGranted, setAccessGranted] = useState(false);
   const [runStatus, setRunStatus] = useState("idle");
   const [runError, setRunError] = useState(null);
   const submitting = useRef(false);
@@ -84,6 +90,13 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
   }
   const selectionUnavailable = inventory !== null && [...selectedDevices].some((id) => !devices.get(id).usable);
   const checking = runStatus === "checking";
+  const permissionsAvailable = Array.isArray(requiredCapabilities);
+  const needsConsent = permissionsAvailable && requiredCapabilities.length > 0;
+  const canSubmitWithPermissions = permissionsAvailable && (!needsConsent || accessGranted);
+  const consentLabel = needsConsent && requiredCapabilities.length === 1 && requiredCapabilities[0] === "android.device.control"
+    ? "I allow this tool to control the selected Android devices."
+    : needsConsent && `I allow this tool to use these permissions (${requiredCapabilities.map((capability) =>
+      permissionLabels.get(capability) ?? capability).join(", ")}).`;
   const schemaError = fields ? null : inspectionError ??
     (inputSchema ? "Unsupported input form." : "Package input schema is unavailable. Refresh the library and try again.");
 
@@ -111,7 +124,7 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
 
   async function submit(event) {
     event.preventDefault();
-    if (submitting.current || !fields || scanning || deviceError || runStatus === "changed" ||
+    if (submitting.current || !canSubmitWithPermissions || !fields || scanning || deviceError || runStatus === "changed" ||
         runStatus === "validated") return;
     setSubmitted(true);
     const configured = validateRunDevices(fields, [...selectedDevices], inventory ?? [], drafts);
@@ -164,6 +177,7 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
             </button>
           </div>
           {schemaError && <p className={styles.fieldError} role="alert">{schemaError}</p>}
+          {!schemaError && !permissionsAvailable && <p className={styles.fieldError} role="alert">Tool permissions are unavailable. Refresh the library and try again.</p>}
           {deviceError && <p className={styles.fieldError} role="alert">{deviceError}</p>}
           {selectionUnavailable && <p className={styles.fieldError} role="alert">Deselect unavailable devices to continue.</p>}
           {!scanning && !deviceError && devices.size === 0 && <p>No devices found.</p>}
@@ -201,6 +215,11 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
           </div>
         </div>
         <div className={styles.footer}>
+          {needsConsent && <label className={styles.permissionConsent}>
+            <input type="checkbox" checked={accessGranted} required disabled={checking}
+              onChange={(event) => setAccessGranted(event.target.checked)} />
+            <span>{consentLabel}</span>
+          </label>}
           <span>{selectedDevices.size} selected</span>
           {!executionEnabled && <span role="status">
             {runStatus === "validated" ? "Configuration validated." : "Run validates the configuration in this build."}
@@ -208,7 +227,7 @@ export default function ParameterInput({ tool, inputSchema, inspectionError, ini
           <div className={styles.footerActions}>
             <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={checking}>Cancel</button>
             <button type="submit" className={styles.runBtn}
-              disabled={!selectedDevices.size || !fields || scanning || Boolean(deviceError) ||
+              disabled={!canSubmitWithPermissions || !selectedDevices.size || !fields || scanning || Boolean(deviceError) ||
                 selectionUnavailable || checking || runStatus === "changed" ||
                 runStatus === "validated"}>{checking ? (executionEnabled ? "Starting…" : "Validating…") : "Run"}</button>
           </div>

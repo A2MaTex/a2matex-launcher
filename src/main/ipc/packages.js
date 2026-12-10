@@ -1,5 +1,6 @@
 import { app, ipcMain, powerMonitor } from "electron";
 import { createPackageStore } from "../services/packages/package-store.mjs";
+import { readMarketplaceProduct } from "../services/marketplace-product.mjs";
 import { storageOrigins } from "../services/packages/package-download.mjs";
 import { runtimeSession } from "../services/runtime/runtime-session.mjs";
 import { createProductRunService } from "../services/runtime/product-run-service.mjs";
@@ -88,6 +89,10 @@ export function registerPackageHandlers({ stopOwnedRuntime } = {}) {
   ipcMain.on("product-run:clear-session", productHandler(productRuns.clearCustomerSession));
   ipcMain.on("product-run:confirm-start", productHandler(productRuns.confirm));
   ipcMain.on("product-run:cancel-intent", productHandler(productRuns.cancel));
+  ipcMain.handle("package:marketplace-product", ({ sender, senderFrame }, productId) => {
+    if (isLauncherFrame(sender, senderFrame)) return readMarketplaceProduct(productId);
+    return { ok: false, code: "UNAVAILABLE" };
+  });
   ipcMain.handle("package:list-installed", () => store.listInstalled());
   ipcMain.handle("package:input-schema", async (_event, record) => {
     if (!isInstallRecord(record, record?.productId)) throw new Error("Invalid package installation record.");

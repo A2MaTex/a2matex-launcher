@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useRef, useState } from "react";
 import { FiDownload, FiPackage, FiPlay, FiRefreshCw } from "react-icons/fi";
 import api from "@lib/axios.js";
 import styles from "../../styles/HomePage.module.css";
@@ -31,7 +31,8 @@ function ProductIcon({ thumbnail }) {
   );
 }
 
-export default function ToolCard({ product, installed, action, available, disabled, operation, message, onAction, onCancel }) {
+export default function ToolCard({ product, installed, action, available, disabled, operation, message, onDetails, onAction, onCancel }) {
+  const detailsButton = useRef(null);
   const thumbnail = thumbnailUrl(product.thumbnailUrl);
   const isRun = action === "Run Tool";
   const status = !available ? "Access unavailable" : installed?.status === "unavailable" ? "Storage unavailable" :
@@ -46,12 +47,19 @@ export default function ToolCard({ product, installed, action, available, disabl
   const Icon = isRun ? FiPlay : action === "Download" ? FiDownload : FiRefreshCw;
 
   return (
-    <article className={styles.card}>
+    <article className={`${styles.card} ${styles.toolCard}`} onClick={(event) => {
+      if (event.target.closest("button")) return;
+      detailsButton.current?.focus();
+      onDetails();
+    }}>
       <div className={styles.cardHeader}>
         <div className={styles.cardMeta}>
           <ProductIcon key={thumbnail} thumbnail={thumbnail} />
           <div>
-            <span className={styles.cardName}>{product.name || "Unnamed product"}</span>
+            <button ref={detailsButton} type="button" aria-haspopup="dialog"
+              className={`${styles.cardName} ${styles.toolDetailsButton}`} onClick={onDetails}>
+              {product.name || "Unnamed product"}
+            </button>
             <p className={styles.publisher}>{product.publisherDisplayName}</p>
           </div>
         </div>

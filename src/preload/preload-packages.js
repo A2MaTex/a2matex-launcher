@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("a2matexPackages", {
   listInstalled: () => ipcRenderer.invoke("package:list-installed"),
+  marketplaceProduct: (productId) => ipcRenderer.invoke("package:marketplace-product", productId),
   inputSchema: (record) => ipcRenderer.invoke("package:input-schema", record),
   validateRunIntent: (intent) => ipcRenderer.invoke("package:validate-run-intent", intent),
   download: (request) => ipcRenderer.invoke("package:download", request),

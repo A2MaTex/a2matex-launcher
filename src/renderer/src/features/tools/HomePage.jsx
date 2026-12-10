@@ -7,6 +7,7 @@ import { isActiveProductRun } from "../../../../shared/product-run-contract.mjs"
 import ParameterInput from "./components/home/ParameterInput";
 import ProductRunMonitor from "./components/home/ProductRunMonitor";
 import ToolCard from "./components/home/ToolCard";
+import ToolDetails from "./components/home/ToolDetails";
 import { canUseProduct, packageAction } from "./product-library.mjs";
 import { useProductLibrary } from "./product-library-store.js";
 import { useProductRunStore } from "./product-run-store.js";
@@ -23,11 +24,13 @@ const productRunEnabled = import.meta.env.VITE_ENABLE_PRODUCT_RUN === "true";
 const HomePage = () => {
   const { items, local, progress, messages, loading, error, refresh, install, cancel, retrySync, isBlocked, ownsProgress } = useProductLibrary();
   const accessToken = useAuthStore((state) => state.accessToken);
+  const credentialEpoch = useAuthStore((state) => state.credentialEpoch);
   const { pending: pendingRun, current: displayedRun, start } = useProductRunStore();
   const runBlocksStart = Boolean(displayedRun && (!displayedRun.snapshot || isActiveProductRun(displayedRun.snapshot)));
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
+  const [details, setDetails] = useState(null);
   const [configurations, setConfigurations] = useState(new Map());
   const [now, setNow] = useState(Date.now);
 
@@ -169,6 +172,7 @@ const HomePage = () => {
                 (action === "Run Tool" && (Boolean(pendingRun) || runBlocksStart))}
               operation={operation && ownsProgress(operation) ? operation : null}
               message={messages[product.productId]}
+              onDetails={() => setDetails({ product, credentialEpoch })}
               onAction={() => {
                 if (action === "Run Tool") openRun(product);
                 else if (action === "Sync") void retrySync(product.productId);
@@ -180,11 +184,16 @@ const HomePage = () => {
         })}
       </div>
 
+      {details?.credentialEpoch === credentialEpoch && (
+        <ToolDetails key={details.product.productId} product={details.product} onClose={() => setDetails(null)} />
+      )}
+
       {running && !loading && (
         <ParameterInput
-          key={running.product.productId}
+          key={running.installed.record.packageHash}
           tool={{ name: running.product.name, version: running.installed.record.version }}
           inputSchema={inspection?.inputSchema}
+          requiredCapabilities={inspection?.requiredCapabilities}
           inspectionError={running.installed.inspectionError}
           initialDevices={initialDevices}
           executionEnabled={productRunEnabled}
