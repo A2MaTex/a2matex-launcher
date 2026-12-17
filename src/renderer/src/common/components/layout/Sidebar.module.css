@@ -83,6 +83,7 @@
 }
 
 .navItem {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -140,6 +141,16 @@
   padding: 2px 6px;
   flex-shrink: 0;
   font-family: ui-monospace, monospace;
+}
+
+.pendingDot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .badgeLive {

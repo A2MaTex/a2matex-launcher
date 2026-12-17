@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-import { isPackageHash, isProductId, isTimestamp, samePackageIdentity } from "../../../shared/package-contract.mjs";
+import { isPackageHash, isProductId, isTimestamp, packageRef, samePackageIdentity } from "../../../shared/package-contract.mjs";
 import { isActiveProductRun, isProductRunAction, isProductRunIntent } from "../../../shared/product-run-contract.mjs";
 import { getProductAuthorizationError, isCustomerAccessToken, readProductCustomer, requestProductAuthorization,
   rotateCustomerCredentials } from "./product-run-backend.mjs";
@@ -70,7 +70,7 @@ function readAuthorization(value, prepared, requestId) {
 }
 
 export function createProductRunService({
-  store, runtime, backendBaseUrl, launcherVersion, requestConfirmation, notifyView,
+  store: publicStore, privateStore, runtime, backendBaseUrl, launcherVersion, requestConfirmation, notifyView,
   notifyCredentials, stopOwnedRuntime, actionPollDelays = [250, 500, 1000, 2000, 3000], observationOptions,
   renewalClock = productRenewalClock,
 }) {
@@ -514,7 +514,7 @@ export function createProductRunService({
   function confirmBeforeStart(operation) {
     return new Promise((resolve) => {
       const abort = () => finish(false);
-      const timer = setTimeout(abort, 5_000);
+      const timer = setTimeout(() => finish("timeout"), 5_000);
       function finish(allowed) {
         clearTimeout(timer);
         operation.signal.removeEventListener("abort", abort);
@@ -525,9 +525,9 @@ export function createProductRunService({
       operation.confirm = finish;
       operation.signal.addEventListener("abort", abort, { once: true });
       try {
-        requestConfirmation(operation.sender, operation.id);
+        if (requestConfirmation(operation.sender, operation.id) === false) finish("unavailable");
       } catch {
-        finish(false);
+        finish("unavailable");
       }
     });
   }
@@ -553,6 +553,7 @@ export function createProductRunService({
       if (blocksStart(currentRun)) await reconcile(currentRun);
       if (operation.signal.aborted) return cancelled();
       if (blocksStart(currentRun)) return failure(phase, "RUNTIME_BUSY");
+      const store = intent.channel === "PRIVATE" ? privateStore : publicStore;
       const installed = await store.inspectInstalled(intent.package.productId);
       if (operation.signal.aborted) return cancelled();
       if (!installationMatches(installed, intent.package)) return failure(phase, "PACKAGE_NOT_READY");
@@ -565,7 +566,7 @@ export function createProductRunService({
         requestId: prepareId,
         purpose: "START",
         package: {
-          packageRef: installed.record.relativeFilePath.slice("products/".length),
+          packageRef: packageRef(intent.package.productId),
           packageHash: installed.record.packageHash,
           launcherVersion,
         },
@@ -607,7 +608,11 @@ export function createProductRunService({
       if (operation.signal.aborted) return cancelled();
       if (!installationMatches(currentInstallation, intent.package) ||
           directory !== await store.productsDirectory()) return failure(phase, "PACKAGE_NOT_READY");
-      if (!await confirmBeforeStart(operation) || operation.signal.aborted) return cancelled();
+      const confirmation = await confirmBeforeStart(operation);
+      if (operation.signal.aborted) return cancelled();
+      if (confirmation === "timeout") return failure(phase, "RUN_CONFIRMATION_TIMEOUT");
+      if (confirmation === "unavailable") return failure(phase, "RUN_CONFIRMATION_UNAVAILABLE");
+      if (confirmation !== true) return cancelled();
       await access.verifyReady(operation.signal);
       if (operation.signal.aborted) return cancelled();
       if (Date.parse(prepared.expiresAt) <= Date.now()) {

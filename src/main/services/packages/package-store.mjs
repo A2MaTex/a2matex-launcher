@@ -1,7 +1,7 @@
 import path from "node:path";
 import { lstat, mkdir, open, readdir, realpath, rename, unlink } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { hasFields, isInstallRecord, isProductId, packagePath, RECORD_FIELDS, validateDownload } from "../../../shared/package-contract.mjs";
+import { hasFields, isInstallRecord, isProductId, packageFolder, packagePath, RECORD_FIELDS, validateDownload } from "../../../shared/package-contract.mjs";
 import { downloadPackage } from "./package-download.mjs";
 
 const METADATA_LIMIT = 4096;
@@ -38,8 +38,9 @@ async function fileInfo(target, parent, directory = false) {
   return info;
 }
 
-function productFiles(dir) {
+function productFiles(dir, channel) {
   return {
+    channel,
     dir,
     archive: path.join(dir, "package.a2m"),
     metadata: path.join(dir, "installed.json"),
@@ -92,7 +93,7 @@ async function readRecord(files, productId) {
   const metadata = await readJson(files.metadata, files.dir);
   if (!metadata) return null;
   const { schemaVersion, ...record } = metadata;
-  return schemaVersion === 1 && isInstallRecord(record, productId) ? record : null;
+  return schemaVersion === 1 && isInstallRecord(record, productId, files.channel) ? record : null;
 }
 
 async function verifyFile(files, record) {
@@ -122,7 +123,7 @@ async function readJournal(files, productId) {
   if (!journal) return null;
   if (!hasFields(journal, ["operationId", "hadArchive", "hadMetadata", "record"]) ||
       !isProductId(journal.operationId) || typeof journal.hadArchive !== "boolean" ||
-      typeof journal.hadMetadata !== "boolean" || !isInstallRecord(journal.record, productId)) {
+      typeof journal.hadMetadata !== "boolean" || !isInstallRecord(journal.record, productId, files.channel)) {
     throw new Error("Could not read the package recovery journal in Documents.");
   }
   return journal;
@@ -191,7 +192,8 @@ async function commit(files, stage, operationId, record) {
   await rename(files.metadataTemp, files.metadata);
 }
 
-export function createPackageStore({ documents, origins, fetchFile = fetch }) {
+export function createPackageStore({ documents, origins, fetchFile = fetch, channel = "PUBLIC" }) {
+  const folder = packageFolder(channel);
   const locks = new Set();
   const transfers = new Map();
   let documentsRoot;
@@ -203,7 +205,7 @@ export function createPackageStore({ documents, origins, fetchFile = fetch }) {
     const root = path.join(documentsRoot, "a2matex");
     await mkdir(root, { recursive: true });
     await fileInfo(root, documentsRoot, true);
-    const products = path.join(root, "products");
+    const products = path.join(root, folder);
     await mkdir(products, { recursive: true });
     await fileInfo(products, root, true);
     return products;
@@ -213,7 +215,7 @@ export function createPackageStore({ documents, origins, fetchFile = fetch }) {
     if (!isProductId(productId)) throw new Error("Invalid product ID.");
     const dir = path.join(products, productId);
     if (create) await mkdir(dir, { recursive: true });
-    return await fileInfo(dir, products, true) ? productFiles(dir) : null;
+    return await fileInfo(dir, products, true) ? productFiles(dir, channel) : null;
   }
 
   async function exclusive(productId, work) {
@@ -298,7 +300,7 @@ export function createPackageStore({ documents, origins, fetchFile = fetch }) {
           const record = {
             ...authorization.package,
             packageSizeBytes: authorization.packageSizeBytes,
-            relativeFilePath: packagePath(productId),
+            relativeFilePath: packagePath(productId, channel),
             downloadedAt: new Date().toISOString(),
           };
           await commit(files, stage, operationId, record);
@@ -330,9 +332,25 @@ export function createPackageStore({ documents, origins, fetchFile = fetch }) {
       return true;
     },
 
+    async uninstall(record) {
+      const productId = record?.productId;
+      if (channel !== "PRIVATE" || !isInstallRecord(record, productId, channel)) {
+        throw new Error("Invalid private package installation.");
+      }
+      return exclusive(productId, async () => {
+        const files = await locate(await productsDirectory(), productId);
+        if (!files) return;
+        if (await recover(files, productId) || !sameRecord(await readRecord(files, productId), record)) {
+          throw new Error("The installation changed. Refresh the library and try again.");
+        }
+        await removeFile(files.archive, files.dir);
+        await removeFile(files.metadata, files.dir);
+      });
+    },
+
     async acknowledge(record) {
       const productId = record?.productId;
-      if (!isInstallRecord(record, productId)) throw new Error("Invalid package installation record.");
+      if (!isInstallRecord(record, productId, channel)) throw new Error("Invalid package installation record.");
       return exclusive(productId, async () => {
         const files = await locate(await productsDirectory(), productId);
         if (!files) return;

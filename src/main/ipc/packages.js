@@ -5,7 +5,7 @@ import { storageOrigins } from "../services/packages/package-download.mjs";
 import { runtimeSession } from "../services/runtime/runtime-session.mjs";
 import { createProductRunService } from "../services/runtime/product-run-service.mjs";
 import { DEFAULT_BACKEND_BASE_URL } from "../../shared/backend-config.mjs";
-import { isInstallRecord, packagePath, samePackageIdentity } from "../../shared/package-contract.mjs";
+import { isInstallRecord, packageRef, samePackageIdentity } from "../../shared/package-contract.mjs";
 import { isProductRunIntent } from "../../shared/product-run-contract.mjs";
 
 function documentUrl(value) {
@@ -33,6 +33,12 @@ export function registerPackageHandlers({ stopOwnedRuntime } = {}) {
     // Other Launcher screens can still open if Windows does not expose Documents.
   }
   const store = createPackageStore({ documents, origins });
+  const privateStore = createPackageStore({ documents, origins, channel: "PRIVATE" });
+  function storeFor(channel = "PUBLIC") {
+    if (channel === "PUBLIC") return store;
+    if (channel === "PRIVATE") return privateStore;
+    throw new Error("Invalid package channel.");
+  }
   const productEnabled = import.meta.env.VITE_ENABLE_PRODUCT_RUN === "true";
   let productWindow;
   function isLauncherFrame(sender, frame) {
@@ -40,11 +46,13 @@ export function registerPackageHandlers({ stopOwnedRuntime } = {}) {
       frame === sender.mainFrame && documentUrl(frame.url) === productWindow.url;
   }
   function sendProductEvent(sender, channel, ...args) {
-    if (!sender || sender.isDestroyed() || !isLauncherFrame(sender, sender.mainFrame)) return;
+    if (!sender || sender.isDestroyed() || !isLauncherFrame(sender, sender.mainFrame)) return false;
     sender.send(channel, ...args);
+    return true;
   }
   const productRuns = createProductRunService({
     store,
+    privateStore,
     runtime: runtimeSession,
     backendBaseUrl: import.meta.env.VITE_API_BASE_URL || DEFAULT_BACKEND_BASE_URL,
     stopOwnedRuntime,
@@ -93,11 +101,11 @@ export function registerPackageHandlers({ stopOwnedRuntime } = {}) {
     if (isLauncherFrame(sender, senderFrame)) return readMarketplaceProduct(productId);
     return { ok: false, code: "UNAVAILABLE" };
   });
-  ipcMain.handle("package:list-installed", () => store.listInstalled());
-  ipcMain.handle("package:input-schema", async (_event, record) => {
-    if (!isInstallRecord(record, record?.productId)) throw new Error("Invalid package installation record.");
-    const packageRef = packagePath(record.productId).slice("products/".length);
-    const result = await runtimeSession.inspectPackage(await store.productsDirectory(), packageRef, app.getVersion());
+  ipcMain.handle("package:list-installed", (_event, channel) => storeFor(channel).listInstalled());
+  ipcMain.handle("package:input-schema", async (_event, record, channel) => {
+    if (!isInstallRecord(record, record?.productId, channel)) throw new Error("Invalid package installation record.");
+    const directory = await storeFor(channel).productsDirectory();
+    const result = await runtimeSession.inspectPackage(directory, packageRef(record.productId), app.getVersion());
     if (!samePackageIdentity(result.package, record)) {
       throw new Error("The installed package changed. Refresh or repair the installation.");
     }
@@ -105,19 +113,23 @@ export function registerPackageHandlers({ stopOwnedRuntime } = {}) {
   });
   ipcMain.handle("package:validate-run-intent", async (_event, intent) => {
     if (!isProductRunIntent(intent)) throw new Error("Invalid product run configuration.");
-    const installed = await store.inspectInstalled(intent.package.productId);
+    const installed = await storeFor(intent.channel).inspectInstalled(intent.package.productId);
     return installed.status === "valid" && !installed.syncPending &&
       samePackageIdentity(installed.record, intent.package);
   });
   ipcMain.handle("package:download", (event, request) => {
     if (configurationError) throw configurationError;
     const sender = event.sender;
-    return productRuns.withPackageChange(request.productId, () => store.install(request, sender.id, (progress) => {
+    return productRuns.withPackageChange(request.productId, () => storeFor(request.channel).install(request, sender.id, (progress) => {
       if (!sender.isDestroyed()) sender.send("package:progress", progress);
     }));
   });
-  ipcMain.handle("package:cancel", (event, request) => store.cancel(request, event.sender.id));
-  ipcMain.handle("package:acknowledge", (_event, record) => store.acknowledge(record));
+  ipcMain.handle("package:cancel", (event, request) => storeFor(request.channel).cancel(request, event.sender.id));
+  ipcMain.handle("package:acknowledge", (_event, record, channel) => storeFor(channel).acknowledge(record));
+  ipcMain.handle("package:uninstall-private", ({ sender, senderFrame }, record) => {
+    if (!isLauncherFrame(sender, senderFrame)) throw new Error("Invalid launcher window.");
+    return productRuns.withPackageChange(record.productId, () => privateStore.uninstall(record));
+  });
 
   return function bindProductWindow(contents, url) {
     if (productWindow) productRuns.detachView(productWindow.contents);

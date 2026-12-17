@@ -89,6 +89,31 @@ test("package inspection distinguishes no required permissions from an older Run
   assert.deepEqual((await inspect()).requiredCapabilities, []);
   response.mock.mockImplementation(async () => Response.json({ ...schema, requiredCapabilities: null }));
   await assert.rejects(inspect, /invalid tool permissions/);
+  const requirements = { capabilities: ["network.http.request"], network: { } };
+  response.mock.mockImplementation(async () => Response.json({ ...schema, requirements }));
+  assert.deepEqual(await inspect(), { ...schema, requirements, requiredCapabilities: requirements.capabilities });
+  response.mock.mockImplementation(async () => Response.json({ ...schema, requirements, requiredCapabilities: [] }));
+  await assert.rejects(inspect, /conflicting tool permissions/);
+  response.mock.mockImplementation(async () => Response.json({ ...schema, requirements: { capabilities: ["bad"] } }));
+  await assert.rejects(inspect, /invalid tool permissions/);
+});
+
+test("non-network inspection reads permissions only from the archive hashed by Runtime", async (t) => {
+  await (await useConnectionFile(t))("a".repeat(43));
+  const root = await mkdtemp(path.join(tmpdir(), "launcher-permissions-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const productId = randomUUID();
+  const ref = productId + "/package.a2m";
+  await mkdir(path.join(root, productId));
+  // ZIP containing manifest.json with requiredCapabilities: ["android.device.control"].
+  const bytes = Buffer.from("UEsDBBQAAAAIAEJSkV0LnFrbNQAAADMAAAANAAAAbWFuaWZlc3QuanNvbqtWKkotLM0sSk1xTixITMrMySzJTC1WsopWSsxLKcrPTNFLSS3LTE7VS87PKynKz1GKrQUAUEsBAhQAFAAAAAgAQlKRXQucWts1AAAAMwAAAA0AAAAAAAAAAAAAAAAAAAAAAG1hbmlmZXN0Lmpzb25QSwUGAAAAAAEAAQA7AAAAYAAAAAAA", "base64");
+  await writeFile(path.join(root, ref), bytes);
+  const pkg = { productId, releaseId: randomUUID(), version: "1.0.0", packageHash: createHash("sha256").update(bytes).digest("hex") };
+  t.mock.method(globalThis, "fetch", async () => Response.json({ package: pkg, inputSchema: { type: "object" } }));
+  const inspect = () => createRuntimeSession().inspectPackage(root, ref, "1.0.0");
+  assert.deepEqual((await inspect()).requiredCapabilities, ["android.device.control"]);
+  pkg.packageHash = "0".repeat(64);
+  await assert.rejects(inspect, /Could not verify tool permissions/);
 });
 
 test("a device refresh is sent once when its response is lost", async (t) => {
@@ -224,6 +249,7 @@ test("Product reads stop on invalid readiness and drop a late response after the
 });
 
 function productFixture(t, {
+  privateStore,
   backend = backendUrl, responseEnvelope = keyEnvelope, prepareStatus = 201, startStatus = 201, startCode = "RUNTIME_BUSY",
   unavailable = false, onAuthorize, onConfirm, onStart, onRead, onProfile, onAction, onEvents,
   onRenewBackend, onRenewRuntime, onAuthorizationRead, onRefresh, stopOwnedRuntime, onProbe, actionPollDelays = [1, 1],
@@ -244,6 +270,7 @@ function productFixture(t, {
   if (!onEvents) delete runtime.openProductEventStream;
   const service = createProductRunService({
     store: { inspectInstalled: inspected, productsDirectory: async () => root },
+    privateStore,
     runtime,
     backendBaseUrl: backend,
     launcherVersion: "1.4.0",
@@ -340,6 +367,27 @@ function productFixture(t, {
     },
   }, sender, requests, probes, profiles, views, rotations, inspected, state, runtime };
 }
+
+test("private runs verify both selections in share-products and keep channel out of the Runtime API", async (t) => {
+  await (await useConnectionFile(t))(runtimeBearer);
+  const directory = root.replace(/products$/, "share-products");
+  const privateStore = {
+    productsDirectory: async () => directory,
+    inspectInstalled: t.mock.fn(async () => ({ status: "valid", record: {
+      ...identity, relativeFilePath: "share-products/" + identity.productId + "/package.a2m",
+    } })),
+  };
+  const { service, sender, requests, inspected } = productFixture(t, { privateStore });
+  const result = await service.start(sender, { ...intent, channel: "PRIVATE" }, customerBearer);
+  assert.equal(result.ok, true);
+  assert.equal(inspected.mock.callCount(), 0);
+  assert.equal(privateStore.inspectInstalled.mock.callCount(), 2);
+  assert.equal(requests[0].body.package.packageRef, identity.productId + "/package.a2m");
+  for (const request of [requests[0], requests[2]]) {
+    assert.equal(request.headers["X-A2MaTeX-Package-Directory"], encodePackageDirectory(directory));
+    assert.equal(Object.hasOwn(request.body, "channel"), false);
+  }
+});
 
 test("Product Run prepares, authorizes, and starts using separate credentials and projects IPC data", async (t) => {
   await (await useConnectionFile(t))(runtimeBearer);
@@ -508,6 +556,30 @@ test("changing accounts during authorization cancels the intent before Start", a
   assert.equal(signal.aborted, true);
   authorization.resolve();
   assert.equal((await started).error.code, "INTENT_CHANGED");
+  assert.equal(requests.length, 2);
+});
+
+test("a missing confirmation times out without sending Start or accepting a late reply", async (t) => {
+  await (await useConnectionFile(t))(runtimeBearer);
+  let lateReply;
+  const { service, sender, requests } = productFixture(t, {
+    onConfirm: (client, owner, id) => {
+      lateReply = () => client.confirm(owner, id, customerBearer);
+    },
+  });
+  const result = await service.start(sender, intent, customerBearer);
+  assert.deepEqual(result.error, { phase: "start", code: "RUN_CONFIRMATION_TIMEOUT" });
+  lateReply();
+  assert.equal(requests.length, 2);
+});
+
+test("undeliverable confirmation is distinguished from a changed run configuration", async (t) => {
+  await (await useConnectionFile(t))(runtimeBearer);
+  const { service, sender, requests } = productFixture(t, {
+    onConfirm: () => { throw new Error("Window closed"); },
+  });
+  const result = await service.start(sender, intent, customerBearer);
+  assert.deepEqual(result.error, { phase: "start", code: "RUN_CONFIRMATION_UNAVAILABLE" });
   assert.equal(requests.length, 2);
 });
 

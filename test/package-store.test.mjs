@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { createPackageStore } from "../src/main/services/packages/package-store.mjs";
 import { storageOrigins } from "../src/main/services/packages/package-download.mjs";
 import { packagePath, validateDownload } from "../src/shared/package-contract.mjs";
-import { canUseProduct, packageAction } from "../src/renderer/src/features/tools/product-library.mjs";
+import { canUseProduct, packageAction, readLibrary } from "../src/renderer/src/features/tools/product-library.mjs";
 
 const ORIGIN = "https://storage.example";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -36,8 +36,8 @@ async function fixture(t, fetchFile) {
   const dir = path.join(documents, "a2matex", "products", productId);
   return {
     root, dir, productId,
-    createStore: (fetchForStore = fetchFile) =>
-      createPackageStore({ documents, origins: storageOrigins(ORIGIN), fetchFile: fetchForStore }),
+    createStore: (fetchForStore = fetchFile, channel = "PUBLIC") =>
+      createPackageStore({ documents, origins: storageOrigins(ORIGIN), fetchFile: fetchForStore, channel }),
   };
 }
 
@@ -49,6 +49,46 @@ async function seed(store, auth) {
   await store.acknowledge(record);
   return record;
 }
+
+test("private downloads, recovery, updates and uninstall preserve the same product's public copy", async (t) => {
+  const { productId, dir, createStore } = await fixture(t, async () => new Response("public"));
+  const store = createStore();
+  const publicRecord = await seed(store, authorization(productId, "public"));
+  let bytes = "private";
+  const privateStore = () => createStore(async () => new Response(bytes), "PRIVATE");
+  const auth = authorization(productId, bytes, "0.0.1-beta.3");
+  const record = await install(privateStore(), auth);
+  const beta = privateStore();
+  assert.equal(record.relativeFilePath, "share-products/" + productId + "/package.a2m");
+  const archive = path.join(dir, "..", "..", record.relativeFilePath);
+  assert.equal(await readFile(archive, "utf8"), bytes);
+  assert.equal((await beta.inspectInstalled(productId)).syncPending, true);
+  await assert.rejects(store.acknowledge(record), /Invalid package/);
+  await beta.acknowledge(record);
+  const item = {
+    productId, name: "Beta", publisherDisplayName: "Publisher", shortDescription: null, thumbnailUrl: null,
+    accessSource: "OWNER", entitlement: null,
+    currentBeta: { ...auth.package, id: auth.package.releaseId, publishedAt: record.downloadedAt },
+  };
+  const [product] = readLibrary({ items: [item] }, "PRIVATE");
+  assert.ok(canUseProduct(product));
+  assert.equal(packageAction(product, (await beta.listInstalled())[0]), "Run Tool");
+  assert.equal(packageAction(product, (await store.listInstalled())[0]), "Download");
+  assert.throws(() => readLibrary({ items: [{ ...item, accessSource: "INVITATION" }] }, "PRIVATE"));
+  const [shared] = readLibrary({ items: [{ ...item, accessSource: "INVITATION",
+    entitlement: { startsAt: "2020-01-01T00:00:00.000Z", expiresAt: record.downloadedAt } }] }, "PRIVATE");
+  assert.equal(canUseProduct(shared, Date.parse(record.downloadedAt)), false);
+  bytes = "updated";
+  const updated = await seed(beta, authorization(productId, bytes, "0.0.1-beta.4"));
+  assert.equal(await readFile(archive, "utf8"), bytes);
+  await assert.rejects(beta.uninstall(publicRecord), /Invalid private/);
+  await assert.rejects(beta.uninstall(record), /installation changed/);
+  await beta.uninstall(updated);
+  assert.equal((await beta.inspectInstalled(productId)).status, "missing");
+  assert.equal(await readFile(path.join(dir, "package.a2m"), "utf8"), "public");
+  assert.deepEqual((await store.inspectInstalled(productId)).record, publicRecord);
+  assert.throws(() => createStore(undefined, "../products"), /Invalid package channel/);
+});
 
 test("run validation can inspect one synchronized package and detect changed bytes", async (t) => {
   const { productId, dir, createStore } = await fixture(t, async () => new Response("original"));

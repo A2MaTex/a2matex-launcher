@@ -13,7 +13,7 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "echo \"No linting configured\"",
-    "test": "node --test test/package-store.test.mjs test/runtime-devices.test.mjs test/product-run.test.mjs test/product-event-stream.test.mjs"
+    "test": "node --test test/package-store.test.mjs test/runtime-devices.test.mjs test/product-run.test.mjs test/product-event-stream.test.mjs test/private-beta.test.mjs"
   },
   "build": {
     "appId": "com.a2matex.launcher",
@@ -68,6 +68,7 @@
     "react-icons": "^5.7.0",
     "react-image-crop": "11.1.2",
     "react-router-dom": "^7.18.4",
+    "yauzl": "^3.4.0",
     "zustand": "^5.0.15"
   }
 }

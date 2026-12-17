@@ -4,6 +4,8 @@ import { useAuthStore } from "@features/auth/store/authStore";
 import { userApi } from "@api/user/userApi";
 import Header from "@/common/components/layout/Header";
 import Sidebar from "@/common/components/layout/Sidebar";
+import { privateBetaAccess } from "@features/private-beta/privateBeta.mjs";
+import { useInvitations } from "@features/private-beta/usePrivateBeta";
 import styles from "./AppLayout.module.css";
 
 const AppLayout = () => {
@@ -11,6 +13,8 @@ const AppLayout = () => {
   const avatar = useAuthStore((s) => s.avatarBlob);
   const [collapsed, setCollapsed] = useState(false);
   const [loaded, setLoaded] = useState(!!user);
+  const access = privateBetaAccess(user);
+  const invitations = useInvitations(access.invitations && user.id);
 
   const navigate = useNavigate();
 
@@ -35,12 +39,14 @@ const AppLayout = () => {
       >
         {!!user && (
           <Sidebar
+            access={access}
+            pendingCount={invitations.data?.totalItems}
             collapsed={collapsed}
             onCollapse={setCollapsed}
           />
         )}
         <main className={styles.main}>
-          <Outlet />
+          <Outlet context={{ invitations }} />
         </main>
       </div>
     </div>

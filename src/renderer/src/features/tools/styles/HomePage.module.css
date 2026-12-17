@@ -245,6 +245,19 @@
 }
 .card:hover, .card:focus-within { border-color: #3a7382; box-shadow: 0 8px 26px #02090e59; }
 .toolCard { cursor: pointer; }
+.privateMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.privateMeta .badge {
+  color: var(--accent);
+  border-color: #32606e;
+  background: #65e6f510;
+}
+.privateMeta ~ .cardActions { margin-top: auto; }
 .toolDetailsButton { border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; }
 .toolDetailsButton:hover { color: var(--accent); }
 .toolDetailsDialog {

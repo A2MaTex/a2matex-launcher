@@ -42,13 +42,23 @@ export function samePackageIdentity(first, second) {
     IDENTITY_FIELDS.every((field) => first[field] === second[field]);
 }
 
-export function packagePath(productId) {
-  return "products/" + productId + "/package.a2m";
+export function packageFolder(channel = "PUBLIC") {
+  if (channel === "PRIVATE") return "share-products";
+  if (channel === "PUBLIC") return "products";
+  throw new Error("Invalid package channel.");
 }
 
-export function isInstallRecord(value, productId) {
+export function packageRef(productId) {
+  return productId + "/package.a2m";
+}
+
+export function packagePath(productId, channel) {
+  return packageFolder(channel) + "/" + packageRef(productId);
+}
+
+export function isInstallRecord(value, productId, channel) {
   return hasFields(value, RECORD_FIELDS) && isPackageIdentity(value) && value.productId === productId &&
-    isSize(value.packageSizeBytes) && value.relativeFilePath === packagePath(productId) &&
+    isSize(value.packageSizeBytes) && value.relativeFilePath === packagePath(productId, channel) &&
     isTimestamp(value.downloadedAt);
 }
 

@@ -63,12 +63,15 @@ const runErrors = {
   DEVICE_UNAUTHORIZED: "A selected device has not authorized ADB.",
   PAYLOAD_TOO_LARGE: "The device inputs are too large. Reduce the input size and try again.",
   INTENT_CHANGED: "The run configuration changed. Check your selection and try again.",
+  RUN_CONFIRMATION_TIMEOUT: "Launcher timed out waiting for run confirmation. The tool did not start. Try again.",
+  RUN_CONFIRMATION_UNAVAILABLE: "Launcher could not reach the run window. Reopen the tool and try again.",
   PRODUCT_RUN_DISABLED: "Product execution is disabled in this build.",
 };
 
 const permissionLabels = new Map([
   ["android.device.control", "control the selected Android devices"],
   ["android.screen.capture", "capture screenshots on the selected Android devices"],
+  ["network.http.request", "call external API from the selected Android devices"],
 ]);
 
 export default function ParameterInput({ tool, inputSchema, requiredCapabilities, inspectionError, initialDevices = [], executionEnabled, onClose, onRun }) {

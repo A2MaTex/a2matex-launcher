@@ -62,7 +62,7 @@ const deviceMetrics = [
 
 export default function ProductRunMonitor({ run }) {
   const navigate = useNavigate();
-  const { reading, readError, actionRequest, actionError, refresh, act } = useProductRunStore();
+  const { reading, readError, actionRequest, actionError, refresh, act, dismissedMonitorId, dismissMonitor } = useProductRunStore();
   const monitor = useRef(null);
   const reopen = useRef(null);
   const cancelDialog = useRef(null);
@@ -84,8 +84,8 @@ export default function ProductRunMonitor({ run }) {
   const visibleDevices = devices.filter(({ adbSerial }) => adbSerial.toLowerCase().includes(query));
 
   useEffect(() => {
-    monitor.current?.showModal();
-  }, []);
+    if (dismissedMonitorId !== runGroupId) monitor.current?.showModal();
+  }, [dismissedMonitorId, runGroupId]);
 
   useEffect(() => {
     if (!canCancel) cancelDialog.current?.close();
@@ -114,7 +114,10 @@ export default function ProductRunMonitor({ run }) {
           Open batch monitor
         </button>
       </section>
-      <dialog ref={monitor} className={styles.batchDialog} aria-labelledby="batch-monitor-title" onClose={() => reopen.current?.focus()}>
+      <dialog ref={monitor} className={styles.batchDialog} aria-labelledby="batch-monitor-title" onClose={() => {
+        dismissMonitor(runGroupId);
+        reopen.current?.focus();
+      }}>
         <div className={styles.batchMonitor}>
           <header className={styles.batchHeader}>
             <div><h2 id="batch-monitor-title">Batch monitor</h2><span className={styles.batchId} title={runGroupId}>Batch {runGroupId.slice(0, 8)}</span></div>

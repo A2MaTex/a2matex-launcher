@@ -16,7 +16,8 @@ export function isADBSerial(serial) {
 }
 
 export function isProductRunIntent(intent) {
-  if (!hasFields(intent, ["package", "devices"]) ||
+  const fields = intent?.channel === "PRIVATE" ? ["package", "devices", "channel"] : ["package", "devices"];
+  if (!hasFields(intent, fields) ||
       !hasFields(intent.package, ["productId", "releaseId", "version", "packageHash"]) ||
       !isPackageIdentity(intent.package) ||
       !Array.isArray(intent.devices) || intent.devices.length === 0) return false;

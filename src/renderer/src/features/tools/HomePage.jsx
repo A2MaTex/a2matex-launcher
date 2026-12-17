@@ -19,10 +19,15 @@ const TABS = [
   { key: "updates", label: "Updates" },
   { key: "not-downloaded", label: "Not downloaded" },
 ];
+const PRIVATE_TABS = [
+  { key: "all", label: "All" },
+  { key: "mine", label: "Mine" },
+  { key: "shared", label: "Shared with me" },
+];
 const productRunEnabled = import.meta.env.VITE_ENABLE_PRODUCT_RUN === "true";
 
-const HomePage = () => {
-  const { items, local, progress, messages, loading, error, refresh, install, cancel, retrySync, isBlocked, ownsProgress } = useProductLibrary();
+export function LibraryPage({ library, beta = false }) {
+  const { items, local, progress, messages, loading, error, refresh, install, cancel, retrySync, isBlocked, ownsProgress, uninstall } = library;
   const accessToken = useAuthStore((state) => state.accessToken);
   const credentialEpoch = useAuthStore((state) => state.credentialEpoch);
   const { pending: pendingRun, current: displayedRun, start } = useProductRunStore();
@@ -41,13 +46,20 @@ const HomePage = () => {
   }, [accessToken, refresh]);
 
   useEffect(() => {
+    if (!beta || !accessToken || selected || pendingRun) return;
+    const reload = () => { void refresh(); };
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, [beta, accessToken, selected, pendingRun, refresh]);
+
+  useEffect(() => {
     let timer;
     function updateExpiry() {
       const current = Date.now();
       setNow(current);
       let next = Infinity;
       for (const product of items) {
-        const end = Date.parse(product.entitlement.expiresAt);
+        const end = Date.parse(product.entitlement?.expiresAt);
         if (end > current) next = Math.min(next, end);
       }
       if (Number.isFinite(next)) {
@@ -67,6 +79,8 @@ const HomePage = () => {
   const updates = cards.filter((card) => card.action === "Update");
   const byTab = {
     all: cards,
+    mine: cards.filter(({ product }) => product.accessSource === "OWNER"),
+    shared: cards.filter(({ product }) => product.accessSource === "INVITATION"),
     downloaded,
     updates,
     "not-downloaded": cards.filter((card) => card.installed?.status !== "valid"),
@@ -100,6 +114,7 @@ const HomePage = () => {
     }
     const { productId, releaseId, version, packageHash } = inspection.package;
     const intent = { package: { productId, releaseId, version, packageHash }, devices };
+    if (beta) intent.channel = "PRIVATE";
     let result;
     if (productRunEnabled) {
       result = await start(intent, accessToken);
@@ -118,7 +133,7 @@ const HomePage = () => {
     <div className={styles.page}>
       <div className={styles.pageHeader}>
         <div className={styles.pageHeaderLeft}>
-          <h1 className={styles.pageTitle}>Product Library</h1>
+          <h1 className={styles.pageTitle}>{beta ? "Private Library" : "Product Library"}</h1>
         </div>
         <button type="button" className={styles.refreshLibrary} onClick={() => refresh({ replace: true })}
           disabled={loading || !accessToken}>
@@ -131,7 +146,7 @@ const HomePage = () => {
       {items.length > 0 && (
         <div className={styles.toolbar}>
           <div className={styles.tabs} aria-label="Filter products">
-            {TABS.map(({ key, label }) => (
+            {(beta ? PRIVATE_TABS : TABS).map(({ key, label }) => (
               <button type="button" key={key} aria-pressed={tab === key} onClick={() => setTab(key)}
                 className={styles.tab + (tab === key ? " " + styles.tabActive : "")}>
                 {label} <span className={styles.tabCount}>{byTab[key].length}</span>
@@ -146,7 +161,7 @@ const HomePage = () => {
         </div>
       )}
 
-      {loading && <p role="status" className={styles.libraryNotice}>Loading your product library…</p>}
+      {loading && <p role="status" className={styles.libraryNotice}>{beta ? "Loading private releases…" : "Loading your product library…"}</p>}
       {error && (
         <div className={styles.empty} role="alert">
           <p>{error}</p>
@@ -156,7 +171,8 @@ const HomePage = () => {
       {!loading && !error && filtered.length === 0 && (
         <div className={styles.empty}>
           <MdGridView size={36} opacity={0.4} />
-          <p>{!accessToken ? "Sign in to see your products." : items.length ? "No matching products." : "No eligible purchases in your library."}</p>
+          <p>{!accessToken ? "Sign in to see your products." : items.length ? "No matching products." :
+            beta ? "No private releases available." : "No eligible purchases in your library."}</p>
         </div>
       )}
       <div className={styles.grid}>
@@ -168,6 +184,11 @@ const HomePage = () => {
           return (
             <ToolCard key={product.productId} product={product} installed={installed} action={action}
               available={available}
+              onUninstall={beta && installed?.record && !installed.syncPending && !packageReserved && !loading ? () => {
+                if (window.confirm("Uninstall the private copy of " + product.name + " from this device?")) {
+                  void uninstall(installed.record);
+                }
+              } : undefined}
               disabled={loading || Boolean(operation) || packageReserved ||
                 (action === "Run Tool" && (Boolean(pendingRun) || runBlocksStart))}
               operation={operation && ownsProgress(operation) ? operation : null}
@@ -203,4 +224,7 @@ const HomePage = () => {
   );
 };
 
-export default HomePage;
+export default function HomePage() {
+  const library = useProductLibrary();
+  return <LibraryPage library={library} />;
+}

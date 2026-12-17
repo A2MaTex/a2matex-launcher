@@ -20,15 +20,17 @@ export default function ToolDetails({ product, onClose }) {
   const [request, setRequest] = useState(0);
   const [result, setResult] = useState(null);
   const current = result?.request === request ? result.value : null;
-  const details = current?.ok ? current.product : null;
+  const beta = product.channel === "PRIVATE";
+  const details = beta ? product.currentRelease : current?.ok ? current.product : null;
   const description = publisherText(details?.description ?? product.shortDescription ?? "");
-  const instructions = details ? publisherText(details.usageInstructions) : "";
+  const instructions = details?.usageInstructions ? publisherText(details.usageInstructions) : "";
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
   }, []);
 
   useEffect(() => {
+    if (beta) return;
     let disposed = false;
     async function load() {
       let value;
@@ -41,7 +43,7 @@ export default function ToolDetails({ product, onClose }) {
     }
     void load();
     return () => { disposed = true; };
-  }, [product.productId, request]);
+  }, [beta, product.productId, request]);
 
   return (
     <dialog ref={dialog} className={styles.toolDetailsDialog} aria-labelledby="tool-details-title" onClose={onClose}>
@@ -56,7 +58,7 @@ export default function ToolDetails({ product, onClose }) {
         </button>
       </header>
       <div className={styles.toolDetailsBody}>
-        {!current && <p className={styles.libraryNotice} role="status">Loading tool details…</p>}
+        {!beta && !current && <p className={styles.libraryNotice} role="status">Loading tool details…</p>}
         {current && !details && (
           <div className={styles.cardActions}>
             <p className={styles.libraryNotice} role="alert">{current.code === "NOT_FOUND"
@@ -68,10 +70,18 @@ export default function ToolDetails({ product, onClose }) {
         )}
         {details && (
           <dl className={styles.toolDetailsFacts}>
-            <div><dt>Latest version</dt><dd>{details.version}</dd></div>
+            <div><dt>{beta ? "Private release" : "Latest version"}</dt><dd>{details.version}</dd></div>
             <div><dt>Published</dt><dd><time dateTime={details.publishedAt}>{dateFormat.format(new Date(details.publishedAt))}</time></dd></div>
-            <div><dt>Minimum Launcher</dt><dd>{details.minimumLauncherVersion}</dd></div>
-            <div><dt>Minimum Runtime</dt><dd>{details.minimumRuntimeVersion}</dd></div>
+            {(!beta || details.minimumLauncherVersion !== "0.0.0") &&
+              <div><dt>Minimum Launcher</dt><dd>{details.minimumLauncherVersion}</dd></div>}
+            {(!beta || details.minimumRuntimeVersion !== "0.0.0") &&
+              <div><dt>Minimum Runtime</dt><dd>{details.minimumRuntimeVersion}</dd></div>}
+            {beta && <div><dt>Access</dt><dd>{product.accessSource === "OWNER" ? "Mine" : "Shared with me"}</dd></div>}
+            {beta && product.entitlement && <>
+              <div><dt>Access starts</dt><dd>{dateFormat.format(new Date(product.entitlement.startsAt))}</dd></div>
+              <div><dt>Access expires</dt><dd>{product.entitlement.expiresAt
+                ? dateFormat.format(new Date(product.entitlement.expiresAt)) : "Lifetime"}</dd></div>
+            </>}
             {details.subscription && <div><dt>Subscription from</dt><dd>
               {currency.format(BigInt(details.subscription.priceAmount))} / {details.subscription.durationDays} days
             </dd></div>}

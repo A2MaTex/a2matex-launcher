@@ -1,5 +1,5 @@
 ﻿import { useRef, useState } from "react";
-import { FiDownload, FiPackage, FiPlay, FiRefreshCw } from "react-icons/fi";
+import { FiDownload, FiLock, FiPackage, FiPlay, FiRefreshCw, FiTrash2 } from "react-icons/fi";
 import api from "@lib/axios.js";
 import styles from "../../styles/HomePage.module.css";
 
@@ -9,6 +9,7 @@ const PHASES = {
   VERIFYING: "Verifying package…",
   INSTALLING: "Installing package…",
   SYNCING_METADATA: "Syncing local metadata…",
+  UNINSTALLING: "Uninstalling…",
 };
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -31,7 +32,7 @@ function ProductIcon({ thumbnail }) {
   );
 }
 
-export default function ToolCard({ product, installed, action, available, disabled, operation, message, onDetails, onAction, onCancel }) {
+export default function ToolCard({ product, installed, action, available, disabled, operation, message, onDetails, onAction, onCancel, onUninstall }) {
   const detailsButton = useRef(null);
   const thumbnail = thumbnailUrl(product.thumbnailUrl);
   const isRun = action === "Run Tool";
@@ -41,7 +42,9 @@ export default function ToolCard({ product, installed, action, available, disabl
     }[action];
   const badge = available && isRun ? styles.badgeReady : action === "Update" ? styles.badgeUpdate : styles.badgePending;
   const notice = message?.text ?? installed?.message ?? installed?.inspectionError;
-  const expiresAt = product.entitlement.expiresAt;
+  const expiresAt = product.entitlement?.expiresAt;
+  const beta = product.channel === "PRIVATE";
+  const owner = beta && product.accessSource === "OWNER";
   const showProgress = operation?.phase === "DOWNLOADING" && operation.totalBytes > 0;
   const canCancel = ["AUTHORIZING", "DOWNLOADING", "VERIFYING"].includes(operation?.phase);
   const Icon = isRun ? FiPlay : action === "Download" ? FiDownload : FiRefreshCw;
@@ -65,6 +68,10 @@ export default function ToolCard({ product, installed, action, available, disabl
         </div>
         {status && <span className={styles.badge + " " + badge}><span className={styles.badgeDot} />{status}</span>}
       </div>
+      {beta && <div className={styles.privateMeta}>
+        <span className={styles.badge}><FiLock /> Private</span>
+        <span>{owner ? "Mine" : "Shared with me"}</span>
+      </div>}
       {product.shortDescription && <p className={styles.productDescription}>{product.shortDescription}</p>}
       <div className={styles.infoRow}>
         <div className={styles.infoItem}>
@@ -76,12 +83,18 @@ export default function ToolCard({ product, installed, action, available, disabl
           <span className={styles.infoValue}>{installed?.inspection?.package.version ?? installed?.record?.version ?? "—"}</span>
         </div>
         <div className={styles.infoItem}>
-          <span className={styles.infoLabel}>Access expires</span>
-          <span className={styles.infoValue}>{expiresAt ? dates.format(new Date(expiresAt)) : "Lifetime"}</span>
+          <span className={styles.infoLabel}>{owner ? "Published" : "Access expires"}</span>
+          <span className={styles.infoValue}>{owner ? dates.format(new Date(product.currentRelease.publishedAt)) :
+            expiresAt ? dates.format(new Date(expiresAt)) : "Lifetime"}</span>
         </div>
       </div>
       {notice && <p className={styles.libraryNotice} role={message?.kind === "info" ? "status" : "alert"}>{notice}</p>}
       <div className={styles.cardActions}>
+        {!operation && onUninstall && (
+          <button type="button" className={styles.openBtn} onClick={onUninstall}>
+            <FiTrash2 size={14} /> Uninstall
+          </button>
+        )}
         {operation ? (
           <>
             <div className={styles.progressArea} role="status">

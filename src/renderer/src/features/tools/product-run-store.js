@@ -3,12 +3,12 @@ import { customerSessionReady, syncCustomerSession, useAuthStore } from "@featur
 import { samePackageIdentity } from "../../../../shared/package-contract.mjs";
 import { useDeviceInventory } from "./device-inventory.mjs";
 import { canUseProduct, packageAction } from "./product-library.mjs";
-import { useProductLibrary } from "./product-library-store.js";
+import { usePrivateLibrary, useProductLibrary } from "./product-library-store.js";
 import { canControlProductRun, pendingProductRunAction } from "./product-run-controls.mjs";
 
 function verifySelection(intent) {
   const { productId } = intent.package;
-  const library = useProductLibrary.getState();
+  const library = intent.channel === "PRIVATE" ? usePrivateLibrary.getState() : useProductLibrary.getState();
   const product = library.items.find((item) => item.productId === productId);
   const installed = library.local.get(productId);
   const inventory = useDeviceInventory.getState();
@@ -70,6 +70,10 @@ export const useProductRunStore = create((set, get) => {
   return {
     pending: null,
     current: null,
+    dismissedMonitorId: null,
+    dismissMonitor(runGroupId) {
+      if (get().current?.runGroupId === runGroupId) set({ dismissedMonitorId: runGroupId });
+    },
     revision: -1,
     reading: false,
     readError: false,
@@ -83,21 +87,40 @@ export const useProductRunStore = create((set, get) => {
       }
       const rejected = verifySelection(intent);
       if (rejected) return { ok: false, error: { code: rejected } };
-      const operation = { id: crypto.randomUUID(), intent, customerAccessToken, rejection: null };
+      const operation = { id: crypto.randomUUID(), intent };
+      const bridge = window.a2matexRuntime;
+      let rejection;
+      let offConfirmation;
       set({ pending: operation });
       try {
         const attached = await connectAccount(customerAccessToken);
         if (!attached.ok) return attached;
         if (get().pending !== operation) return { ok: false, error: { code: "INTENT_CHANGED" } };
-        const result = await window.a2matexRuntime.startProductRun(intent, customerAccessToken, operation.id);
+        // Own the confirmation listener for the lifetime of this specific start.
+        // The view subscription may have been cleaned up or rebound independently.
+        offConfirmation = bridge.onProductRunConfirmation((id) => {
+          if (id !== operation.id) return;
+          const { accessToken } = useAuthStore.getState();
+          rejection = "INTENT_CHANGED";
+          if (get().pending === operation && accessToken === customerAccessToken) {
+            try {
+              rejection = verifySelection(intent);
+            } catch {
+              rejection = "PACKAGE_NOT_READY";
+            }
+          }
+          bridge.confirmProductRun(id, rejection ? null : accessToken);
+        });
+        const result = await bridge.startProductRun(intent, customerAccessToken, operation.id);
         if (useAuthStore.getState().accessToken !== customerAccessToken) {
           return { ok: false, error: { code: "INTENT_CHANGED" } };
         }
-        if (result.error?.code === "INTENT_CHANGED" && operation.rejection) {
-          return { ok: false, error: { code: operation.rejection } };
+        if (result.error?.code === "INTENT_CHANGED" && rejection) {
+          return { ok: false, error: { code: rejection } };
         }
         return result;
       } finally {
+        offConfirmation?.();
         if (get().pending === operation) set({ pending: null });
       }
     },
@@ -148,14 +171,6 @@ export const useProductRunStore = create((set, get) => {
     connect() {
       const bridge = window.a2matexRuntime;
       const offView = bridge.onProductRunView(applyView);
-      const offConfirmation = bridge.onProductRunConfirmation((id) => {
-        const operation = get().pending;
-        if (operation?.id !== id) return;
-        const { accessToken } = useAuthStore.getState();
-        operation.rejection = accessToken === operation.customerAccessToken
-          ? verifySelection(operation.intent) : "INTENT_CHANGED";
-        bridge.confirmProductRun(id, operation.rejection ? null : accessToken);
-      });
       async function loadView(token, preserveRun = false) {
         await customerSessionReady();
         if (useAuthStore.getState().accessToken !== token) return;
@@ -170,7 +185,7 @@ export const useProductRunStore = create((set, get) => {
         if (operation) bridge.cancelProductRun(operation.id);
         connection = undefined;
         const rotation = next.credentialEpoch === previous.credentialEpoch;
-        set({ pending: null, ...(rotation ? {} : { current: null }), revision: -1, reading: false, readError: false,
+        set({ pending: null, ...(rotation ? {} : { current: null, dismissedMonitorId: null }), revision: -1, reading: false, readError: false,
           actionRequest: null, actionError: null });
         if (next.accessToken) void loadView(next.accessToken, rotation);
       });
@@ -178,7 +193,6 @@ export const useProductRunStore = create((set, get) => {
       return () => {
         connection = undefined;
         offView();
-        offConfirmation();
         offAuth();
       };
     },

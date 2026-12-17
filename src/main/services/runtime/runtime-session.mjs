@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { isProductId } from "../../../shared/package-contract.mjs";
+import { packagePermissions } from "../packages/package-permissions.mjs";
 import { isProductRunAction } from "../../../shared/product-run-contract.mjs";
 import { connectProductEventStream, ProductEventStreamError } from "./product-event-stream.mjs";
 import { boundedJSON, encodePackageDirectory, PRODUCT_RUN_BODY_LIMIT } from "./product-run-http.mjs";
@@ -155,14 +156,7 @@ export function createRuntimeSession({ readConnection = standaloneConnection, pr
     if (!data?.package || data.inputSchema?.type !== "object") {
       throw new Error("Runtime returned invalid package schema data.");
     }
-    if (!Object.hasOwn(data, "requiredCapabilities")) {
-      throw new Error("Update Runtime to check the permissions this tool requires.");
-    }
-    if (!Array.isArray(data.requiredCapabilities) || !data.requiredCapabilities.every((capability) =>
-      typeof capability === "string" && capability.length <= 255 && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(capability))) {
-      throw new Error("Runtime returned invalid tool permissions.");
-    }
-    return data;
+    return { ...data, requiredCapabilities: await packagePermissions(data, root, packageRef) };
   }
 
   async function readDevices(pendingResponse) {
