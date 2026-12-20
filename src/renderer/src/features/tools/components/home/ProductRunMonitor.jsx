@@ -6,6 +6,7 @@ import { isActiveProductRun } from "../../../../../../shared/product-run-contrac
 import { canControlProductRun, pendingProductRunAction } from "../../product-run-controls.mjs";
 import { useProductRunStore } from "../../product-run-store.js";
 import ProductRunMessages from "./ProductRunMessages.jsx";
+import ProductResults, { RunId } from "./ProductResults.jsx";
 import styles from "../../styles/HomePage.module.css";
 
 const statusLabels = {
@@ -66,6 +67,8 @@ export default function ProductRunMonitor({ run }) {
   const monitor = useRef(null);
   const reopen = useRef(null);
   const cancelDialog = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [search, setSearch] = useState("");
   const { runGroupId, snapshot } = run;
@@ -84,12 +87,21 @@ export default function ProductRunMonitor({ run }) {
   const visibleDevices = devices.filter(({ adbSerial }) => adbSerial.toLowerCase().includes(query));
 
   useEffect(() => {
-    if (dismissedMonitorId !== runGroupId) monitor.current?.showModal();
+    if (dismissedMonitorId !== runGroupId) {
+      monitor.current?.showModal();
+      setOpen(true);
+    }
   }, [dismissedMonitorId, runGroupId]);
 
   useEffect(() => {
     if (!canCancel) cancelDialog.current?.close();
   }, [canCancel]);
+
+  function showMonitor(showResults) {
+    setResults(showResults);
+    monitor.current?.showModal();
+    setOpen(true);
+  }
 
   function submit(action) {
     if (action === "CANCEL") cancelDialog.current?.showModal();
@@ -110,17 +122,23 @@ export default function ProductRunMonitor({ run }) {
     <>
       <section className={styles.batchSummary} aria-label="Product run">
         <div><strong>Product run</strong><span>{status}{snapshot && ` · ${devices.length} ${devices.length === 1 ? "device" : "devices"}`}</span></div>
-        <button ref={reopen} type="button" className={styles.openBtn} onClick={() => monitor.current?.showModal()}>
-          Open batch monitor
-        </button>
+        <div className={styles.batchHeaderActions}>
+          {!tracking && <button type="button" className={styles.openBtn} onClick={() => showMonitor(true)}>
+            View results
+          </button>}
+          <button ref={reopen} type="button" className={styles.openBtn} onClick={() => showMonitor(false)}>
+            Open batch monitor
+          </button>
+        </div>
       </section>
       <dialog ref={monitor} className={styles.batchDialog} aria-labelledby="batch-monitor-title" onClose={() => {
+        setOpen(false);
         dismissMonitor(runGroupId);
         reopen.current?.focus();
       }}>
         <div className={styles.batchMonitor}>
           <header className={styles.batchHeader}>
-            <div><h2 id="batch-monitor-title">Batch monitor</h2><span className={styles.batchId} title={runGroupId}>Batch {runGroupId.slice(0, 8)}</span></div>
+            <div><h2 id="batch-monitor-title">Batch monitor</h2><RunId id={runGroupId} /></div>
             <div className={styles.batchHeaderActions}>
               <button type="button" className={styles.openBtn} onClick={refresh} disabled={reading}>
                 <FiRefreshCw size={14} aria-hidden="true" /> {reading ? "Checking…" : disconnected ? "Retry connection" : "Refresh run status"}
@@ -172,7 +190,13 @@ export default function ProductRunMonitor({ run }) {
             {readError && <p className={styles.runNotice} role="alert">Could not confirm the run status. Try refreshing.</p>}
             {error && <p className={styles.runNotice} role="alert">{actionErrors[error.code] ?? "Runtime could not complete the command."}</p>}
           </div>
-          {snapshot ? (
+          <div className={styles.reportTabs} role="group" aria-label="Batch view">
+            <button type="button" className={styles.tab + (!results ? " " + styles.tabActive : "")}
+              aria-pressed={!results} onClick={() => setResults(false)}>Devices</button>
+            <button type="button" className={styles.tab + (results ? " " + styles.tabActive : "")}
+              aria-pressed={results} onClick={() => setResults(true)}>Results</button>
+          </div>
+          {results ? (open && <ProductResults runGroupId={runGroupId} snapshot={snapshot} />) : snapshot ? (
             <div className={styles.batchWorkspace}>
               <aside className={styles.batchDevicePanel} aria-label="Devices in this batch">
                 <dl className={styles.batchMetrics}>

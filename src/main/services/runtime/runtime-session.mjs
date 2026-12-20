@@ -6,7 +6,7 @@ import { packagePermissions } from "../packages/package-permissions.mjs";
 import { isProductRunAction } from "../../../shared/product-run-contract.mjs";
 import { connectProductEventStream, ProductEventStreamError } from "./product-event-stream.mjs";
 import { boundedJSON, encodePackageDirectory, PRODUCT_RUN_BODY_LIMIT } from "./product-run-http.mjs";
-import { isProductCursor } from "./product-run-view.mjs";
+import { isProductCursor, validReportQuery } from "./product-run-view.mjs";
 
 async function connectionFile() {
   const { LOCALAPPDATA, XDG_RUNTIME_DIR, XDG_CONFIG_HOME } = process.env;
@@ -286,6 +286,13 @@ export function createRuntimeSession({ readConnection = standaloneConnection, pr
     readProductRun(runGroupId, options) {
       if (!isProductId(runGroupId)) throw new Error("Invalid run group ID.");
       return readProduct("/product-runs/" + runGroupId, options);
+    },
+    readProductReports(runGroupId, options = {}) {
+      if (!isProductId(runGroupId) || !validReportQuery(options)) throw new Error("Invalid report query.");
+      const { limit = 20, afterOrdinal } = options;
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (afterOrdinal !== undefined) query.set("afterOrdinal", String(afterOrdinal));
+      return readProduct("/product-runs/" + runGroupId + "/reports?" + query, options);
     },
     readProductAuthorization(runGroupId, options) {
       if (!isProductId(runGroupId)) throw new Error("Invalid run group ID.");

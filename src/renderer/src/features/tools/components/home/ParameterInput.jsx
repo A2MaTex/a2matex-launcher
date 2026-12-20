@@ -44,6 +44,16 @@ function ParameterField({ field, value, error, onChange }) {
 }
 
 const runErrors = {
+  INVALID_REQUEST: "The run request is invalid. Check the selected devices and inputs.",
+  VALIDATION_FAILED: "Runtime rejected the product package or workflow. Check the Runtime log for the validation step.",
+  INVALID_RUNTIME_RESPONSE: "Launcher could not verify the Runtime response.",
+  INVALID_BACKEND_RESPONSE: "Launcher could not verify the authorization returned by Backend.",
+  RESOURCE_NOT_FOUND: "The requested resource was not found. Refresh the library and check the Runtime session.",
+  IDEMPOTENCY_CONFLICT: "This request conflicts with an earlier run. Check the batch monitor before retrying.",
+  AUTHORIZATION_EXPIRED: "Run authorization expired before the product could start.",
+  INVALID_EXECUTION_STATE: "Runtime cannot start this run in its current state.",
+  PERSISTENCE_FAILED: "Runtime could not save the run. Check local storage and the Runtime log.",
+  RUNTIME_REQUEST_FAILED: "Runtime rejected the request. Check the Runtime log.",
   PACKAGE_NOT_READY: "The installed package is no longer ready. Close this dialog and refresh the library.",
   CUSTOMER_SIGN_IN_REQUIRED: "Sign in again before running this product.",
   AUTHORIZATION_DENIED: "Your account is not authorized to run this product.",
@@ -139,19 +149,17 @@ export default function ParameterInput({ tool, inputSchema, requiredCapabilities
       const result = await onRun(configured);
       const code = result.error?.code;
       setRunStatus(result.ok || code === "START_UNCERTAIN" ? "validated" : code === "PACKAGE_NOT_READY" ? "changed" : "error");
-      if (code === "RUNTIME_REQUEST_FAILED") {
-        setRunError(`Runtime rejected the request (HTTP ${result.error.status}). Check the Runtime log.`);
-      } else if (code && code !== "START_UNCERTAIN") {
-        const message = runErrors[code] ?? "Could not start the product. Try again.";
-        const { phase, status, traceId } = result.error;
-        const details = phase === "authorize" && status
-          ? ` (HTTP ${status}${traceId ? `, trace ID ${traceId}` : ""})`
-          : "";
-        setRunError(message + details);
+      if (!result.ok && code !== "START_UNCERTAIN") {
+        const { phase, status, traceId } = result.error ?? {};
+        const message = runErrors[code] ?? "Launcher could not confirm the run. Check the batch monitor.";
+        const details = [phase, code, status && `HTTP ${status}`, traceId && `trace ID ${traceId}`].filter(Boolean);
+        setRunError(message + (details.length ? ` (${details.join(" · ")})` : ""));
       }
     } catch {
       setRunStatus("error");
-      setRunError(executionEnabled ? "Could not start the product. Try again." : "Could not validate the configuration. Try again.");
+      setRunError(executionEnabled
+        ? "Launcher could not confirm the run (LAUNCHER_SUBMIT_FAILED). Check the batch monitor before retrying."
+        : "Could not validate the configuration. Try again.");
     } finally {
       submitting.current = false;
     }

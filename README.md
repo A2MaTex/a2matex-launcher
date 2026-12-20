@@ -4,6 +4,8 @@ A2MaTeX Launcher is a desktop application built with **Electron and React** that
 
 The launcher allows users to access their purchased automation tools, configure execution parameters, select Android devices, and run automation workflows through the integrated Go Runtime.
 
+[Hướng dẫn build bộ cài Windows x64](#build-launcher-windows-x64)
+
 ## Features
 
 - **Desktop Application:** A cross-platform desktop experience powered by Electron.
@@ -106,31 +108,132 @@ Open **Run Tool**, choose devices, enter inputs, and press **Run**. The
 Product Library shows the admitted run. Use **Refresh run status** to read
 its latest status.
 
-## Windows x64 installer with bundled Runtime
+## Build Launcher Windows x64
 
-Place the versioned Runtime agent at `resources/runtime/bin/a2matex-runtime.exe`.
-Set `A2MATEX_RUNTIME_BINARY` to use a binary from another path.
-Keep the Windows ADB executable and its DLLs in `resources/adb`. The build
-machine needs Go to compile the small Windows Runtime host. Configure the
-release Backend URL and package storage origins with `VITE_API_BASE_URL` and
-`VITE_PACKAGE_STORAGE_ORIGINS`.
+Chạy các lệnh dưới đây trong **PowerShell**, tại thư mục `a2matex-launcher`.
+Dùng cùng một cửa sổ PowerShell để các biến môi trường có hiệu lực đến khi build xong.
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `npm start` | Chạy Launcher ở chế độ phát triển, cần khởi động Runtime riêng để chạy tool. |
+| `npm run build` | Build riêng giao diện React vào `dist/`. |
+| `npm run dist` | Đóng gói Electron, Runtime và ADB, sau đó tạo bộ cài NSIS trong `release/`. |
+
+### 1. Chuẩn bị môi trường
+
+Cài Node.js và npm (đã kiểm tra với Node.js 22.12), cùng Go để biên dịch
+`runtime-host.exe`. Nếu build cả agent từ source, dùng phiên bản Go đáp ứng
+`go.mod` của repo Runtime. Đóng Launcher đang chạy từ thư mục `out/` trước khi build lại.
 
 ```powershell
-$env:VITE_ENABLE_PRODUCT_RUN = 'true'
-$env:A2MATEX_RUNTIME_KEY_ID = '<signing kid of the target Backend>'
-$env:A2MATEX_RUNTIME_PUBLIC_KEY_FILE = 'C:\path\to\backend.public.pem'
-npm run dist
+node --version
+npm --version
+go version
+npm ci
+Get-ChildItem .\resources\adb
 ```
 
-The installer is written to `release/`. In an installed Windows Launcher,
-the first Runtime request starts the bundled process and receives a local
-session over a private pipe. Launcher shuts down its Runtime on exit.
-Development with `npm start` uses the separately started Runtime and its
-connection file.
+Repo đã có `adb.exe`, `AdbWinApi.dll` và `AdbWinUsbApi.dll` trong `resources/adb/`.
+Máy build không cần kết nối thiết bị Android.
 
-The installed Launcher starts Runtime on the first Runtime request and stops
-it on exit. To verify the release, open **Run Tool** and run an entitled product
-with a device visible in `adb devices`.
+### 2. Chuẩn bị Runtime
+
+Chọn **một** trong hai cách sau. Script đóng gói lấy agent từ file EXE có sẵn.
+Sau khi sửa source Runtime, hãy build lại agent trước khi tạo bộ cài mới.
+
+**Cách A — Build từ source.** Nếu hai repo nằm cạnh nhau và máy đã cài Make,
+chạy lệnh sau để tạo agent Windows x64 và trỏ Launcher đến file vừa build.
+
+```powershell
+make -C ..\a2matex-runtime build-windows-x64
+if ($LASTEXITCODE -ne 0) { throw "Runtime build failed" }
+$env:A2MATEX_RUNTIME_BINARY = (Resolve-Path '..\a2matex-runtime\bin\win32-x64\a2matex-runtime.exe').Path
+```
+
+**Cách B — Dùng agent đã build.** Đặt file tại
+`resources/runtime/bin/a2matex-runtime.exe` và để trống biến môi trường bằng
+lệnh bên dưới. Thư mục này được Git bỏ qua nên cần chuẩn bị file sau khi clone.
+
+```powershell
+Remove-Item Env:A2MATEX_RUNTIME_BINARY -ErrorAction SilentlyContinue
+Get-Item .\resources\runtime\bin\a2matex-runtime.exe
+```
+
+Nếu lưu agent ở vị trí khác, đặt `$env:A2MATEX_RUNTIME_BINARY` bằng đường dẫn tuyệt đối tới file đó.
+
+### 3. Cấu hình Backend và khóa xác minh
+
+Đặt ba biến Vite trong `.env` tại thư mục gốc Launcher. Thay các tên miền
+`example.com` bằng origin thực tế của URL tải package và các URL chuyển hướng.
+Mỗi origin chỉ gồm `https://`, tên miền và cổng nếu có. Phân cách nhiều origin
+bằng dấu phẩy, bỏ đường dẫn bucket và tham số của URL đã ký.
+
+```dotenv
+VITE_API_BASE_URL=https://api.a2matex.com/api/v1
+VITE_ENABLE_PRODUCT_RUN=true
+VITE_PACKAGE_STORAGE_ORIGINS=https://storage.example.com,https://cdn.example.com
+```
+
+Thêm hai biến sau vào cùng file `.env`. Ví dụ dưới đây dùng khóa staging
+của repo Runtime đặt cạnh Launcher. Hãy xác nhận ID và khóa công khai khớp
+với Backend đích trước khi phân phối bộ cài.
+
+```dotenv
+A2MATEX_RUNTIME_KEY_ID=staging-lease
+A2MATEX_RUNTIME_PUBLIC_KEY_FILE=../a2matex-runtime/configs/keys/staging-lease.public.pem
+```
+
+Đường dẫn tương đối tính từ thư mục gốc Launcher. Nếu cần đổi khóa cho
+một lần build, các biến PowerShell sau sẽ được ưu tiên hơn `.env`.
+
+```powershell
+$env:A2MATEX_RUNTIME_KEY_ID = 'replace-with-backend-key-id'
+$env:A2MATEX_RUNTIME_PUBLIC_KEY_FILE = (Resolve-Path 'C:\keys\backend.public.pem').Path
+```
+
+- `A2MATEX_RUNTIME_KEY_ID` phải khớp `EXECUTION_LEASE_SIGNING_KEY_ID` của BE.
+  ID dài 1–64 ký tự, gồm chữ cái ASCII, chữ số, dấu chấm, gạch dưới hoặc gạch ngang.
+- File PEM chỉ chứa khóa **công khai Ed25519** tương ứng, bắt đầu bằng
+  `-----BEGIN PUBLIC KEY-----`. Launcher đóng gói khóa này vào bộ cài.
+  Không đưa khóa riêng của BE vào Launcher hoặc các biến `VITE_*`.
+
+### 4. Chạy test và tạo bộ cài
+
+Kiểm tra trường `version` trong `package.json` trước khi phát hành.
+Chạy trực tiếp `npm run dist` sau khi test thành công. Script này đã bao gồm
+bước build giao diện.
+
+```powershell
+npm test
+if ($LASTEXITCODE -ne 0) { throw "Launcher tests failed" }
+npm run dist
+if ($LASTEXITCODE -ne 0) { throw "Launcher build failed" }
+Get-ChildItem .\release -Filter '*.exe'
+```
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `.runtime-bundle/runtime/` | Agent, `runtime-host.exe`, `backend.public.pem` và `release.json` |
+| `out/a2matex-launcher-win32-x64/` | Ứng dụng đã đóng gói, có thể mở `a2matex-launcher.exe` để kiểm tra |
+| `release/A2MaTeX Launcher Setup <version>.exe` | Bộ cài Windows để phân phối, ví dụ `A2MaTeX Launcher Setup 1.0.1.exe` |
+
+Lệnh `dist` dùng `--publish never`. Việc tải bản phát hành lên server là bước riêng.
+
+### 5. Kiểm tra sau khi build
+
+1. Cài file EXE đúng phiên bản trong `release/`. Đóng bản Launcher dev trước khi mở bản vừa cài.
+2. Đăng nhập, tải một tool có quyền sử dụng và mở **Run Tool**. Bản cài tự khởi động Runtime khi cần và dừng Runtime khi thoát.
+3. Chọn thiết bị Android đã cấp quyền ADB, nhập tham số và bấm **Run**. Kiểm tra kết quả trong **Batch monitor**.
+4. Nếu có cả hai bản của cùng một tool, kiểm tra file `package.a2m` trong hai thư mục riêng dưới Windows Documents. Bản public dùng `a2matex/products/<productId>/`, bản private dùng `a2matex/share-products/<productId>/`.
+
+### Lỗi thường gặp
+
+| Dấu hiệu | Cách xử lý |
+| --- | --- |
+| `Configure Product Run...` | Kiểm tra `VITE_ENABLE_PRODUCT_RUN=true`, URL API dùng HTTPS và danh sách storage origin trong cấu hình production. |
+| `Expected a Windows x64 Runtime executable` | Kiểm tra file agent đã chọn và build lại bằng target `build-windows-x64`. |
+| `Expected an Ed25519 verification key` | Kiểm tra loại khóa, định dạng PEM và đường dẫn file khóa công khai. |
+| `Package storage origin is not configured` | Bổ sung origin được báo lỗi nếu đó là máy chủ lưu trữ tin cậy, rồi build lại. Kiểm tra cả biến ghi đè `A2MATEX_PACKAGE_STORAGE_ORIGINS` trên máy chạy Launcher. |
 
 ## Project Structure
 

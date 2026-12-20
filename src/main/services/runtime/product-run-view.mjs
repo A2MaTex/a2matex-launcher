@@ -1,5 +1,5 @@
 import { isADBSerial } from "../../../shared/product-run-contract.mjs";
-import { isPackageIdentity, isProductId, isTimestamp, samePackageIdentity } from "../../../shared/package-contract.mjs";
+import { hasFields, isPackageIdentity, isProductId, isTimestamp, samePackageIdentity } from "../../../shared/package-contract.mjs";
 
 const statuses = new Set(["QUEUED", "RUNNING", "PAUSED", "SUCCEEDED", "FAILED", "TIMED_OUT", "CANCELLED", "INTERRUPTED"]);
 const authorizationStates = new Set(["ACTIVE", "RENEWAL_REQUIRED", "EXPIRING", "EXPIRED", "ENDED"]);
@@ -17,6 +17,45 @@ export function isProductDeviceErrorCode(code) {
 export function isProductCursor(value) {
   return typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value) &&
     BigInt(value) <= 9_223_372_036_854_775_807n;
+}
+
+export function validReportQuery({ limit = 20, afterOrdinal } = {}) {
+  return Number.isInteger(limit) && limit >= 1 && limit <= 100 &&
+    (afterOrdinal === undefined || (Number.isSafeInteger(afterOrdinal) && afterOrdinal >= 0));
+}
+
+export function parseProductReports(page, expectedId, { limit = 20, afterOrdinal = -1 } = {}) {
+  if (!hasFields(page, ["runGroupId", "status", "columns", "devices", "nextAfterOrdinal"])) return null;
+  const { runGroupId, status, columns, devices, nextAfterOrdinal } = page;
+  if (!isProductId(runGroupId) || runGroupId !== expectedId || !statuses.has(status) ||
+      status === "QUEUED" || status === "TIMED_OUT" ||
+      !Array.isArray(columns) || columns.length > 100 || !Array.isArray(devices) || devices.length > limit ||
+      (nextAfterOrdinal !== null && (!Number.isSafeInteger(nextAfterOrdinal) ||
+        nextAfterOrdinal <= afterOrdinal || devices.length !== limit))) return null;
+  const names = new Set();
+  for (const column of columns) {
+    if (!hasFields(column, ["name", "type"]) || typeof column.name !== "string" ||
+        !column.name || column.name.trim() !== column.name || /[\p{Cc}\p{Cs}]/u.test(column.name) ||
+        [...column.name].length > 100 || names.has(column.name) ||
+        !["string", "number", "boolean"].includes(column.type)) return null;
+    names.add(column.name);
+  }
+  const ids = new Set();
+  for (const device of devices) {
+    if (!hasFields(device, ["deviceExecutionId", "adbSerial", "status", "report"]) ||
+        !isProductId(device.deviceExecutionId) || ids.has(device.deviceExecutionId) ||
+        !isADBSerial(device.adbSerial) || !statuses.has(device.status) || device.status === "TIMED_OUT") return null;
+    ids.add(device.deviceExecutionId);
+    const { report } = device;
+    if (report === null) continue;
+    if (!columns.length || !hasFields(report, ["values", "updatedAt"]) || !isTimestamp(report.updatedAt) ||
+        !hasFields(report.values, [...names])) return null;
+    for (const { name, type } of columns) {
+      const value = report.values[name];
+      if (typeof value !== type || (type === "number" && !Number.isFinite(value))) return null;
+    }
+  }
+  return page;
 }
 
 export function parseProductAuthorization(value, runGroupId) {

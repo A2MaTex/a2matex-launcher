@@ -136,6 +136,50 @@
   box-shadow: 0 20px 90px #03080cba;
 }
 .batchDialog::backdrop { background: #03090ed4; }
+.reportTabs, .resultBar, .reportNav, .savedRunForm, .runId {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.reportTabs, .savedRunForm { padding: 12px 20px; border-bottom: 1px solid var(--border); }
+.savedRunForm input {
+  flex: 1;
+  min-width: 180px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #07121a;
+  color: var(--text);
+  font: 13px var(--mono);
+}
+.runId { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.runId code { user-select: text; }
+.runId button { color: var(--accent); background: transparent; border: 0; padding: 5px; cursor: pointer; }
+.batchMonitor > .runId { padding: 12px 20px 0; }
+.batchSummary > .batchHeaderActions { flex-direction: row; gap: 8px; }
+.results { display: flex; flex: 1; min-height: 0; flex-direction: column; padding: 16px 20px; gap: 14px; overflow: auto; }
+.resultBar { justify-content: space-between; color: var(--muted); font-size: 13px; }
+.reportNav { justify-content: flex-end; font-size: 13px; }
+.reportScroll { overflow: auto; min-height: 100px; border-radius: 10px; border: 1px solid var(--border); }
+.reportTable { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 13px; user-select: text; }
+.reportTable th, .reportTable td {
+  padding: 13px 16px;
+  min-width: 120px;
+  max-width: 360px;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+.reportTable thead th { position: sticky; top: 0; background: #152b39; color: var(--accent); }
+.reportTable tbody th { font: 13px var(--mono); }
+.reportTable tbody tr:nth-child(even) { background: #10202b; }
+.reportTable tbody tr:hover { background: #173040; }
+.reportTable time, .reportTable em { color: var(--muted); }
+.reportTable time { white-space: nowrap; }
+.reportTable td[data-state] { font: 12px var(--mono); }
+.reportTable tbody tr:last-child > * { border-bottom: 0; }
 .batchMonitor { display: flex; flex-direction: column; height: 100%; }
 .batchHeader, .batchStatusBar { padding: 14px 20px; border-bottom: 1px solid var(--border); }
 .batchHeader, .batchHeaderActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }

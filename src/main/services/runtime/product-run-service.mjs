@@ -5,7 +5,7 @@ import { isActiveProductRun, isProductRunAction, isProductRunIntent } from "../.
 import { getProductAuthorizationError, isCustomerAccessToken, readProductCustomer, requestProductAuthorization,
   rotateCustomerCredentials } from "./product-run-backend.mjs";
 import { boundedJSON, PRODUCT_RUN_BODY_LIMIT } from "./product-run-http.mjs";
-import { parseProductSnapshot, projectProductRun } from "./product-run-view.mjs";
+import { parseProductReports, parseProductSnapshot, projectProductRun, validReportQuery } from "./product-run-view.mjs";
 import { observeProductRun } from "./product-run-observer.mjs";
 import { applyProductRunSnapshot } from "./product-run-reducer.mjs";
 import { authorizationMatchesLease, isInitialProductLease, readLeaseMetadata } from "./product-run-lease.mjs";
@@ -223,7 +223,10 @@ export function createProductRunService({
       binding.controller.abort();
       binding = undefined;
     }
-    if (attachment?.sender === sender) attachment = undefined;
+    if (attachment?.sender === sender) {
+      for (const controller of attachment.reports.values()) controller.abort();
+      attachment = undefined;
+    }
     if (pending?.sender === sender && !pending.submitted) pending.controller.abort();
   }
 
@@ -408,7 +411,7 @@ export function createProductRunService({
       if (binding !== attempt) return failure("read", "INTENT_CHANGED");
       if (!customer.profileId) return { ok: false, error: getProductAuthorizationError(customer) };
       bindAccount(sender, customer.profileId, attempt);
-      attachment = { sender, id: viewId, tokenHash: digest(token), account };
+      attachment = { sender, id: viewId, tokenHash: digest(token), account, reports: new Map() };
       return { ok: true, view: viewFor(account) };
     } catch {
       return failure("authorize", "BACKEND_AUTHORIZATION_FAILED");
@@ -818,6 +821,43 @@ export function createProductRunService({
     return runtimeFailure("action", result);
   }
 
+  async function readReports(sender, query) {
+    const attached = attachment;
+    if (!account || !attached || attached.sender !== sender || attached.account !== account || retiringRuntime) {
+      return failure("reports", "INTENT_CHANGED");
+    }
+    const { requestId, runGroupId, limit, afterOrdinal } = query ?? {};
+    if (!isProductId(requestId) || !isProductId(runGroupId) || !validReportQuery(query) ||
+        Object.keys(query).some(key => !["requestId", "runGroupId", "limit", "afterOrdinal"].includes(key)) ||
+        attached.reports.has(requestId)) return failure("reports", "INVALID_REQUEST");
+
+    const controller = new AbortController();
+    attached.reports.set(requestId, controller);
+    const signal = AbortSignal.any([controller.signal, account.controller.signal]);
+    try {
+      // A saved run may predate this Launcher session. Only live reads share the observer's generation.
+      const expectedGeneration = currentRun?.executionId === runGroupId && blocksStart(currentRun)
+        ? currentRun.generation : undefined;
+      const result = await runtime.readProductReports(runGroupId, { limit, afterOrdinal, signal, expectedGeneration });
+      if (signal.aborted || attachment !== attached || attached.account !== account) return failure("reports", "INTENT_CHANGED");
+      if (result.response?.status !== 200) return runtimeFailure("reports", result);
+      const page = parseProductReports(result.data, runGroupId, { limit, afterOrdinal });
+      return page ? { ok: true, page } : failure("reports", "INVALID_RUNTIME_RESPONSE");
+    } catch (error) {
+      if (signal.aborted) return failure("reports", "INTENT_CHANGED");
+      return error instanceof RuntimeReadinessError ? failure("reports", error.code, error.status)
+        : failure("reports", "RUNTIME_UNAVAILABLE");
+    } finally {
+      attached.reports.delete(requestId);
+    }
+  }
+
+  function cancelReports(sender, request) {
+    if (attachment?.sender === sender && isProductId(request?.requestId)) {
+      attachment.reports.get(request.requestId)?.abort();
+    }
+  }
+
   function confirm(sender, id, customerAccessToken) {
     if (pending?.sender !== sender || pending.id !== id) return;
     pending.confirm?.(pending.attachment === attachment && ownsAttachment(sender, customerAccessToken));
@@ -834,5 +874,5 @@ export function createProductRunService({
   }
 
   return { start, read, act, renew, renewCurrentRun, attachView, detachView, syncCustomer, clearCustomerSession, confirm, cancel,
-    withPackageChange, wake, shutdown };
+    readReports, cancelReports, withPackageChange, wake, shutdown };
 }

@@ -57,10 +57,12 @@ export const useProductRunStore = create((set, get) => {
       if (connection !== binding || useAuthStore.getState().accessToken !== token) {
         return { ok: false, error: { code: "INTENT_CHANGED" } };
       }
-      if (result.ok) applyView(binding.id, result.view);
-      else {
+      if (result.ok) {
+        applyView(binding.id, result.view);
+        set({ reportAttachment: binding.id });
+      } else {
         connection = undefined;
-        set({ current: null });
+        set({ current: null, reportAttachment: null });
       }
       return result;
     })();
@@ -68,6 +70,7 @@ export const useProductRunStore = create((set, get) => {
   }
 
   return {
+    reportAttachment: null,
     pending: null,
     current: null,
     dismissedMonitorId: null,
@@ -185,13 +188,14 @@ export const useProductRunStore = create((set, get) => {
         if (operation) bridge.cancelProductRun(operation.id);
         connection = undefined;
         const rotation = next.credentialEpoch === previous.credentialEpoch;
-        set({ pending: null, ...(rotation ? {} : { current: null, dismissedMonitorId: null }), revision: -1, reading: false, readError: false,
+        set({ pending: null, reportAttachment: null, ...(rotation ? {} : { current: null, dismissedMonitorId: null }), revision: -1, reading: false, readError: false,
           actionRequest: null, actionError: null });
         if (next.accessToken) void loadView(next.accessToken, rotation);
       });
       void loadView(useAuthStore.getState().accessToken);
       return () => {
         connection = undefined;
+        set({ reportAttachment: null });
         offView();
         offAuth();
       };

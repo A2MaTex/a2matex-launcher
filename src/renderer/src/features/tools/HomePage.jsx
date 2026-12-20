@@ -6,6 +6,7 @@ import { samePackageIdentity } from "../../../../shared/package-contract.mjs";
 import { isActiveProductRun } from "../../../../shared/product-run-contract.mjs";
 import ParameterInput from "./components/home/ParameterInput";
 import ProductRunMonitor from "./components/home/ProductRunMonitor";
+import { SavedRunDialog } from "./components/home/ProductResults";
 import ToolCard from "./components/home/ToolCard";
 import ToolDetails from "./components/home/ToolDetails";
 import { canUseProduct, packageAction } from "./product-library.mjs";
@@ -135,10 +136,13 @@ export function LibraryPage({ library, beta = false }) {
         <div className={styles.pageHeaderLeft}>
           <h1 className={styles.pageTitle}>{beta ? "Private Library" : "Product Library"}</h1>
         </div>
-        <button type="button" className={styles.refreshLibrary} onClick={() => refresh({ replace: true })}
-          disabled={loading || !accessToken}>
-          <FiRefreshCw size={15} aria-hidden="true" /> Refresh library
-        </button>
+        <div className={styles.batchHeaderActions}>
+          {productRunEnabled && accessToken && <SavedRunDialog key={credentialEpoch} />}
+          <button type="button" className={styles.refreshLibrary} onClick={() => refresh({ replace: true })}
+            disabled={loading || !accessToken}>
+            <FiRefreshCw size={15} aria-hidden="true" /> Refresh library
+          </button>
+        </div>
       </div>
 
       {displayedRun && <ProductRunMonitor key={displayedRun.runGroupId} run={displayedRun} />}

@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('a2matexRuntime', {
     ipcRenderer.on('product-run:confirm-start', listener);
     return () => ipcRenderer.removeListener('product-run:confirm-start', listener);
   },
+  readProductReports: (query) => ipcRenderer.invoke('product-run:reports', query),
+  cancelProductReports: (request) => ipcRenderer.send('product-run:cancel-reports', request),
   readProductRun: (runGroupId, customerAccessToken) =>
     ipcRenderer.invoke('product-run:read', runGroupId, customerAccessToken),
   actOnProductRun: (runGroupId, action, customerAccessToken) =>

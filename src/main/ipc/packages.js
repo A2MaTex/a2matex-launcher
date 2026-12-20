@@ -93,6 +93,8 @@ export function registerPackageHandlers({ stopOwnedRuntime } = {}) {
   ipcMain.handle("product-run:attach-view", productHandler(productRuns.attachView));
   ipcMain.handle("product-run:start", productHandler(productRuns.start));
   ipcMain.handle("product-run:read", productHandler(productRuns.read));
+  ipcMain.handle("product-run:reports", productHandler(productRuns.readReports));
+  ipcMain.on("product-run:cancel-reports", productHandler(productRuns.cancelReports));
   ipcMain.handle("product-run:action", productHandler(productRuns.act));
   ipcMain.on("product-run:clear-session", productHandler(productRuns.clearCustomerSession));
   ipcMain.on("product-run:confirm-start", productHandler(productRuns.confirm));

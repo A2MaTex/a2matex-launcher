@@ -6,16 +6,19 @@ import { loadEnv } from "vite";
 import { storageOrigins } from "../src/main/services/packages/package-download.mjs";
 import { httpsUrl } from "../src/shared/package-contract.mjs";
 
-const env = loadEnv("production", process.cwd());
+const env = loadEnv("production", process.cwd(), ["VITE_", "A2MATEX_RUNTIME_"]);
 if (env.VITE_ENABLE_PRODUCT_RUN !== "true" || !httpsUrl(env.VITE_API_BASE_URL) ||
     storageOrigins(env.VITE_PACKAGE_STORAGE_ORIGINS).size === 0) {
   throw new Error("Configure Product Run, the HTTPS Backend URL, and storage origins for the release build.");
 }
 
-const keyId = process.env.A2MATEX_RUNTIME_KEY_ID;
-const keyFile = process.env.A2MATEX_RUNTIME_PUBLIC_KEY_FILE;
-if (!keyId || !/^[A-Za-z0-9_.-]{1,64}$/.test(keyId) || !keyFile) {
-  throw new Error("Set A2MATEX_RUNTIME_KEY_ID and A2MATEX_RUNTIME_PUBLIC_KEY_FILE for the target Backend.");
+const keyId = env.A2MATEX_RUNTIME_KEY_ID;
+const keyFile = env.A2MATEX_RUNTIME_PUBLIC_KEY_FILE;
+if (!keyId || !/^[A-Za-z0-9_.-]{1,64}$/.test(keyId)) {
+  throw new Error("Set A2MATEX_RUNTIME_KEY_ID in .env or the shell to the Backend signing key ID (1–64 letters, digits, dots, underscores or hyphens).");
+}
+if (!keyFile) {
+  throw new Error("Set A2MATEX_RUNTIME_PUBLIC_KEY_FILE in .env or the shell to the Backend Ed25519 public PEM path.");
 }
 const publicPem = (await readFile(keyFile, "utf8")).trim();
 if (!/^-----BEGIN PUBLIC KEY-----[\r\n]+[A-Za-z0-9+/=\r\n]+-----END PUBLIC KEY-----$/.test(publicPem)) {
